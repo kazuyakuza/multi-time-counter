@@ -209,3 +209,86 @@ Report exactly:
 2. The harness does not exercise objdump or the MinGW gcc; the Windows cross-build is a Wave 6 concern. §7 is informational only.
 3. `Cargo.lock` is access-restricted for the architector's host read tool; verification is by harness result and `git diff --stat`, not by reading file content.
 4. Root-owned artifacts (`logs/`) are created on the VM share by the container; they are gitignored and never staged.
+
+## 13. AMENDMENT (Planner, 2026-12-09, user-approved): Option B recovery path — MSRV-aware lockfile
+
+The §5c cycle limit was reached (pins: calloop 0.14.4, calloop-wayland-source 0.4.1,
+idna_adapter 1.2.1; next failure: getrandom 0.4.4 requires edition 2024). The user
+approved, in order: (B) MSRV-aware lockfile regeneration while KEEPING the 1.82
+toolchain pin; only if that still fails → fall back to a modern Rust base image
+(rust:1.99.1-bookworm) and update references across the project (approved deviation).
+
+### 13.1 Exact recovery steps (execute in this order)
+
+1. Host edit `Cargo.toml`: add the line `rust-version = "1.82"` directly after the
+   `edition = "2021"` line. Nothing else changes.
+2. Delete `Cargo.lock` from the repo (host `git rm Cargo.lock` — staged deletion; do
+   not use `rm` alone). A fresh resolution is required; the existing lockfile's
+   hand-pins must not be preserved.
+3. Regenerate the lockfile with an MSRV-aware cargo (≥ 1.84) in a one-off container
+   on the VM (root, bind mount; the resolver reads `rust-version = "1.82"` from
+   Cargo.toml and selects transitive versions compatible with it):
+   - `alpine-vm_vm_run_command` command:
+     `sh -c "docker run --rm -e CARGO_HOME=/tmp/cargo -v /multi-time-counter:/multi-time-counter -w /multi-time-counter rust:1.84-bookworm cargo generate-lockfile"`
+   - `timeoutMs`: `600000`. Success: `exitCode` 0. If the image tag
+     `rust:1.84-bookworm` does not resolve, use `rust:1-bookworm` instead.
+   - Note: the lockfile format written by cargo ≥ 1.84 is readable by cargo 1.82
+     (lockfile v4 has been readable since 1.78). If the harness's cargo 1.82 rejects
+     the lockfile format, STOP and report (that becomes the modern-Rust fallback).
+4. Host commit (stage by name; gitignore compliance): `Cargo.toml` + `Cargo.lock`
+   → commit message: `fix: declare rust-version 1.82 and regenerate lockfile with MSRV-aware resolver`.
+5. Re-run §3.2 (harness, cargo 1.82 inside the pinned image, `--locked`).
+6. If the harness now passes → continue with §3.4, §7, §8 as normal.
+7. If the harness STILL fails with MSRV/edition errors (more hand-pins needed) →
+   STOP. Do NOT hand-pin further. Report; the modern-Rust fallback (§13.2) is then
+   executed by the Planner flow, not by the implementer.
+
+### 13.2 ACTIVE FALLBACK (modern Rust base) — user-approved 2026-12-09, execute now
+
+Option B failed in practice: even with `rust-version = "1.82"` declared, the cargo
+1.84 resolver still locked edition-2024 crates (`idna_adapter 1.2.2`, `calloop 0.14.5`,
+`getrandom 0.4.4`) and cargo 1.82 cannot parse them. Per the user decision, switch the
+container toolchain to a modern Rust and update project references.
+
+#### 13.2.1 Exact steps (implementer executes, in order)
+
+1. Host edit `Dockerfile`: change the FROM line to `FROM rust:1.99.1-bookworm`
+   (img-scroller parity) and update the base-image rationale comment accordingly
+   (modern Rust base; img-scroller-style pin; no MSRV constraint on the resolver).
+   Nothing else in the Dockerfile changes.
+2. Host edit `Cargo.toml`: REMOVE the `rust-version = "1.82"` line (it was an aid for
+   the abandoned 1.82-resolver strategy; with a modern base it would needlessly
+   constrain future dependency resolution). Edition stays `2021`; `eframe 0.31.1`,
+   `egui 0.31.1`, `rusqlite 0.37.0 (bundled)` stay unchanged.
+3. Regenerate the lockfile fresh in the new base (one-off container, root, bind mount):
+   - `alpine-vm_vm_run_command` command:
+     `sh -c "docker run --rm -e CARGO_HOME=/tmp/cargo -v /multi-time-counter:/multi-time-counter -w /multi-time-counter rust:1.99.1-bookworm cargo generate-lockfile"`
+   - `timeoutMs`: `600000`. Success: `exitCode` 0. (This wipes the three §5c hand-pins
+     and any 1.84-era pins by fresh resolution.)
+4. Host commits (stage by name, gitignore compliance), in this order:
+   - `Cargo.toml` + `Cargo.lock` → `fix: drop 1.82 MSRV constraint and regenerate lockfile for modern Rust base`
+   - `Dockerfile` → `fix: base container image on rust 1.99.1 for modern toolchain`
+   - The planner's amended plan file `.kilo/plans/20261209-wave0-foundation-build-harness-task4-implementation.md` → `docs: amend Task 4 plan with MSRV recovery and modern-Rust fallback`
+5. Rebuild the image (§3.1 verbatim; the FROM change requires a full rebuild).
+6. Re-run the harness (§3.2 verbatim). Expected: `ALL CHECKS PASSED`, exit 0.
+7. On pass → §3.4 repo-shape verification, then §7 informational checks, then §8
+   Task completion.
+8. On failure → classify with §5 (build errors → 5a; fmt → 5b; clippy → 5d; link/C → 5f;
+   unknown → 5g). MSRV/edition errors are NOT expected under rust 1.99.1; if one
+   appears anyway → STOP and report (5g).
+
+#### 13.2.2 Reference-update handoff (NOT implementer work in Task 4)
+
+The toolchain references across the project (`.agent/project-info/tech.md` "Rust 1.82"
+pin, `architecture.md` note, README, `docs/build.md` in Task 5, `.agent/project-info/context.md`)
+must be updated to the modern base (`rust:1.99.1-bookworm`) — this is Planner/docs
+scope in the Task 5 documentation cycle and the Critical Workflow closing steps. The
+TODO file is historical record and is NOT rewritten (only `[DONE]` marks are added).
+
+### 13.3 Amendment bookkeeping
+
+- Commits made under §5c before this amendment (calloop, calloop-wayland-source,
+  idna_adapter pins) stay in history; §13.1 step 2 removes their pins from the tree.
+- The 3-cycle cap of §5c no longer applies; it is replaced by the single §13.1
+  recovery cycle plus the §13.2 fallback decision.
+- Evidence rules of §6 apply unchanged to the recovery runs.
