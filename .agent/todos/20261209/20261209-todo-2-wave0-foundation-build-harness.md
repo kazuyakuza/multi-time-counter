@@ -60,7 +60,7 @@
 - MCP note: cargo's stderr may not appear in captured output; the exit code is the
   authoritative evidence.
 
-### Task 5: Build documentation
+### Task 5: Build documentation [DONE]
 
 - Create `docs/build.md`: prerequisites (VM share `/multi-time-counter`, Docker on
   the VM, alpine-vm MCP usage), one-time image build, dev-checks invocation and
