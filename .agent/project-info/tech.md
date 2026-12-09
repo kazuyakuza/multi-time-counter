@@ -2,12 +2,14 @@
 
 ## Stack
 
-- **Language**: Rust (toolchain pinned at **1.82** inside the container image).
+- **Language**: Rust (toolchain pinned at **1.99.1** via the `rust:1.99.1-bookworm` base image inside the container; img-scroller-style pin; edition 2021 kept).
 - **GUI**: [egui](https://github.com/emilk/egui) (immediate mode, pure Rust) — single
   native Windows executable, no web stack.
 - **Persistence**: SQLite via `rusqlite` (bundled feature; no external SQLite install).
 - **Target platform**: Windows desktop only (v1). Development runs on a Windows host;
   all Rust compilation happens in a Linux container.
+
+Decision (2026-12-09): the 1.82 toolchain pin was dropped after repeated MSRV resolution failures on the Cargo 1.82 resolver (transitive crates requiring edition 2024), and the user approved a modern img-scroller-style base image, `rust:1.99.1-bookworm`; details are in `.kilo/plans/20261209-wave0-foundation-build-harness-task4-implementation.md` section 13.
 
 ## Build Environment (CRITICAL — Docker via Alpine VM)
 
@@ -19,8 +21,8 @@ Prerequisites:
 - Docker with the Compose plugin available ONLY on the VM.
 - AI agents access the VM through the `alpine-vm` MCP: call `vm_status` first, then run commands (only allowlisted prefixes: docker, sh, ls, cat, ps, df, free, uname, pwd, whoami).
 
-Planned harness (created in Wave 0, modeled on `C:\repo\img-scroller\`):
-- `docker-compose.yml` + `Dockerfile` — image `rust:1.82` with `rustfmt`, `clippy`,
+Harness (created in Wave 0, modeled on `C:\repo\img-scroller\`):
+- `docker-compose.yml` + `Dockerfile` — image `rust:1.99.1-bookworm` with `rustfmt`, `clippy`,
   MinGW-w64 x86_64 GNU toolchain and the `x86_64-pc-windows-gnu` target.
 - `scripts/dev-checks.sh` — `cargo fmt --check`, `cargo check --locked`,
   `cargo test --locked`, `cargo clippy --locked -- -D warnings`; one
