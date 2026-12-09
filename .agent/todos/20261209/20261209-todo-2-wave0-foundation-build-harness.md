@@ -14,7 +14,7 @@
 
 ## Tasks
 
-### Task 1: Cargo project skeleton and initial version
+### Task 1: Cargo project skeleton and initial version [DONE]
 
 - Create `Cargo.toml`: package name `tempusdeck`, version `0.1.0`, edition `2021`
   (pinned toolchain 1.82 does not support edition 2024).
