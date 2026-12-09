@@ -27,7 +27,7 @@
   compiles and cross-links inside the container.
 - Commit `Cargo.lock` (tracked; never gitignored).
 
-### Task 2: Docker build harness (Dockerfile + docker-compose.yml)
+### Task 2: Docker build harness (Dockerfile + docker-compose.yml) [DONE]
 
 - Create `Dockerfile` (repo root): base `rust:1.82`; add components `rustfmt` and
   `clippy`; add MinGW-w64 x86_64 cross toolchain (includes `x86_64-w64-mingw32-gcc`
