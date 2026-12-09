@@ -1,73 +1,92 @@
-# Base Project for AI Agent Driven Development
+# TempusDeck (multi-time-counter)
 
-This project serves as a foundational template for future AI-agent driven development. It is pre-configured with essential rules, workflows, and structures optimized for collaboration between human developers and AI agents (specifically Kilo Code and opencode).
+TempusDeck is a native Windows desktop application written in **Rust** for running
+**multiple counting timers simultaneously** — built for people who bill by the hour
+and need to track several parallel activities, with full pause/resume history,
+local persistence, and optional per-timer hourly rates.
 
-**Attention AI Agents:** Before making any changes, you **must** read and adhere to the guidelines outlined in [`AGENTS.md`](AGENTS.md). This file contains critical information about the project's workflow, rules, and architectural standards.
+**Attention AI Agents:** Before making any changes, you **must** read and adhere to
+[`AGENTS.md`](AGENTS.md). This file contains critical information about the project's
+workflow, rules, and architectural standards.
 
 ## Table of Contents
 
-- [Compatibility](#compatibility)
-- [Prerequisites](#prerequisites)
-- [About this Project](#about-this-project)
+- [Key Technologies](#key-technologies)
+- [Features](#features)
 - [Project Structure](#project-structure)
+- [Build Environment (Docker via Alpine VM)](#build-environment-docker-via-alpine-vm)
 - [The Critical Workflow](#the-critical-workflow)
 - [Agent Models](#agent-models)
-- [Getting Started (New Project Setup)](#getting-started-new-project-setup)
+- [AI Agents](#ai-agents)
 - [How to Start a Task](#how-to-start-a-task)
-  - [Option 1: Using a TODO File (Recommended)](#option-1-using-a-todo-file-recommended)
-  - [Option 2: Direct Chat Request](#option-2-direct-chat-request)
-- [AI Agent Plans](#ai-agent-plans)
-- [Troubleshooting](#troubleshooting)
+- [Status & Roadmap](#status--roadmap)
+- [License](#license)
 
-## Compatibility
+## Key Technologies
 
-This template is **used on a daily basis with the Kilo Code VSCode plugin**, always running on its latest version (Kilo Code tested version > **7.4.22**).
+- **Rust** (toolchain pinned at 1.82 in the build container) — primary language.
+- **egui** — pure Rust immediate-mode GUI; single native executable, no web stack.
+- **SQLite via `rusqlite`** — local persistence for timers, events, and settings;
+  no cloud, no accounts, no sync.
+- **Target**: Windows desktop only (v1).
 
-Currently, the template is also **being tested with opencode**. For that purpose, opencode-specific settings were added to the project in [`.opencode/`](.opencode/), mainly the [`opencode.json`](.opencode/opencode.json) configuration file plus its own agent and command definitions. The rules are shared from `.kilo/rules/` — no duplication.
+## Features
 
-The project is developed with an [**opencode Go**](https://opencode.ai/go?ref=ZHA0GMN860) subscription (see the list below). In addition to the opencode Go models, the agent setup has also been tested with other model providers, such as **Grok**, **Gemini**, and **custom models hosted on vast.ai**.
+- Multiple simultaneous timers, always displayed as **HH:MM:SS**.
+- Timer states: started (running) → paused (resumable) → stopped (final); only
+  state-valid buttons are shown, with a short debounce against double-clicks.
+- Every pause/resume is recorded with its ISO date/time; the full event history is
+  visible in a per-timer **info window**.
+- Optional **initial time** before start (backdated start).
+- Per-timer **timezone** captured at start (running timers keep it even if the
+  machine's timezone changes).
+- Optional **hourly rate mode**: generic money symbol, default rate, per-timer
+  opt-out, immutable rate, live cost next to the start date.
+- **Three tabs**: Running / History / Settings.
+- Settings: hide/show HH and SS display segments (never both at once),
+  vertical/horizontal layout, exit-behavior options.
+- Running timers **keep counting while the app is closed**; a periodic checkpoint
+  enables crash recovery; on reopen elapsed time is recomputed from timestamps.
 
-This project should also work with:
-
-- Kilo Code previous versions
-- **Kilo Code CLI** (command-line interface)
-- [**opencode Go**](https://opencode.ai/go?ref=ZHA0GMN860) — the premium opencode subscription this project is developed with
-- Any AI agent manager or similar tool that supports custom sub-agent definitions, rule files, and workflow commands via markdown-based configuration
-
-The project uses standard Markdown-based configuration (`.kilo/`, `.opencode/`, `.agent/`) and does not depend on any proprietary format, making it adaptable to other AI-driven development tools.
-
-## Prerequisites
-
-The only hard requirement is **Git**. On top of it, you need an AI agent handler tool to drive the project — **Kilo Code** and **opencode** are the two tools this template is tested with, but any similar app should work:
-
-- **Git** — Required. Ensure your environment is configured for the workflow. See [`how-to-set-up-git.md`](docs/how-to-set-up-git.md).
-- **Kilo Code** or **opencode** — the tested AI agent tools (VSCode plugin/CLI for Kilo Code; CLI for opencode). See the [Compatibility](#compatibility) section for details.
-- **Any other AI agent handler app/software** — as long as it supports custom sub-agent definitions, rule files, and workflow commands via markdown-based configuration.
-
-## About this Project
-
-The primary goal of this repository is to provide a clean, structured starting point for new projects with built-in "AI-Readiness."
-
-### Design Principles
-
-- **Foundation**: A structured baseline for new repositories.
-- **AI-Readiness**: Integrated configurations (like `.kilo`, `.agent`, and `.kilocodeignore`) to enable immediate and effective AI agent participation.
-- **Standardization**: Established coding standards, workflows, and documentation practices.
-- **Project Info**: A persistent context and knowledge management system for agents.
+See [`.agent/project-info/brief.md`](.agent/project-info/brief.md) for the complete,
+authoritative requirements.
 
 ## Project Structure
 
-Understanding the purpose of the configuration directories is key to effective development:
+- [`src/`](src/): all application source code (Rust).
+- [`docs/`](docs/): documentation files.
+- [`.agent/`](.agent/): agent context — [`project-info/`](.agent/project-info/)
+  (brief, product, architecture, tech, context), [`todos/`](.agent/todos/) task
+  tracking, and the [`project-structure.md`](.agent/project-structure.md) map.
+- [`.kilo/`](.kilo/): Kilo Code integration — agents, rules, commands, and
+  [`plans/`](.kilo/plans/) implementation plans.
+- [`.opencode/`](.opencode/): opencode integration (same agents/commands as
+  `.kilo/`, configured via [`opencode.json`](.opencode/opencode.json); rules are
+  shared from `.kilo/rules/`).
 
-- [`.agent/`](.agent/): Stores project-specific agent context. Includes [`.agent/project-info/`](.agent/project-info/) for persistent project knowledge, the [`.agent/todos/`](.agent/todos/) directory for task tracking, and the [`project-structure.md`](.agent/project-structure.md) map. The core knowledge files (`brief.md`, `product.md`, `context.md`, `architecture.md`, `tech.md`) plus the behavior guide `instructions.md` live here; the project-specific ones are created during Project Info initialization (see below).
-- [`.kilo/`](.kilo/): The operational core of the Kilo Code AI integration. Contains custom [`.kilo/agents/`](.kilo/agents/) (Planner, Architector, Implementer, Code Reviewer, Code Simplifier, Docs Specialist, Frontend Specialist, etc.), global [`.kilo/rules/`](.kilo/rules/) (22 rule files), standardized [`.kilo/commands/`](.kilo/commands/) (workflows like the Critical Workflow), and the [`.kilo/plans/`](.kilo/plans/) directory where agents store detailed implementation plans.
-- [`.opencode/`](.opencode/): The operational core for **opencode** users. Contains [`.opencode/agents/`](.opencode/agents/) and [`.opencode/commands/`](.opencode/commands/) (the same agent/command definitions as `.kilo/`), configured via [`opencode.json`](.opencode/opencode.json). Rules are shared from `.kilo/rules/` — no duplication.
-- [`.ignore`](.ignore): The opencode equivalent of `.kilocodeignore` — the same patterns (lock files, build outputs, media, etc.). It is the block list for the [`opencode-ignore`](https://github.com/lgladysz/opencode-ignore) plugin (registered in [`.opencode/opencode.json`](.opencode/opencode.json)), which blocks `read`/`edit`/`write`/`glob`/`grep`/`list` on matching files, and is also honored natively by opencode's search tools. `.env` reads are denied by default by opencode.
-- [`.kilocodeignore`](.kilocodeignore): Controls which files are excluded from codebase indexing, skipping lock files, dependency directories, build outputs, and binary assets.
+## Build Environment (Docker via Alpine VM)
+
+All Rust/Cargo commands run **inside a Linux Docker container on the Alpine VM**.
+The host machine does **NOT** need Rust or Cargo installed.
+
+- Prerequisites: Alpine VM running with the project shared at `/multi-time-counter`;
+  Docker + Compose plugin on the VM; AI agents use the `alpine-vm` MCP
+  (`vm_status` first, then commands).
+- Container image: `rust:1.82` + `rustfmt` + `clippy` + MinGW-w64 x86_64 GNU
+  toolchain + `x86_64-pc-windows-gnu` target (set up in Wave 0).
+- Dev checks: `scripts/dev-checks.sh` runs `cargo fmt --check`,
+  `cargo check --locked`, `cargo test --locked`, `cargo clippy --locked --
+  -D warnings` inside the container.
+- Windows `.exe` cross-builds inside the container (Wave 6) to a gitignored
+  `dist/` tree; runtime/GUI validation is an operator-run step on Windows.
+- Detailed guides land in [`docs/build.md`](docs/build.md) (planned, Wave 0) and
+  [`docs/build-windows.md`](docs/build-windows.md) (planned, Wave 6).
 
 ## The Critical Workflow
 
-The project follows a standardized process for task execution, ensuring systematic progress from analysis to deployment. Each step is handled by a dedicated sub-agent:
+The project follows a standardized process for task execution. Each step is handled
+by a dedicated sub-agent (planner, architector, implementer, code reviewer,
+code simplifier, docs specialist, frontend specialist):
 
 ```mermaid
 graph TD
@@ -101,36 +120,40 @@ For full details, see [`critical-workflow.md`](.kilo/commands/critical-workflow.
 
 ## Agent Models
 
-The sub-agents in this project are **model-agnostic**: you can assign a different AI model to each agent in your tool's UI. Using different models per agent produces noticeably better results than running every role on a single model, because each agent can be matched to the strengths its task demands.
+The sub-agents are **model-agnostic**: you can assign a different AI model to each
+agent in your tool's UI. Recommended starting point:
 
-A recommended starting point, balancing quality and cost:
+- **Reasoning-heavy roles** — Planner, Architector, Code Reviewer, Frontend
+  Specialist: strongest available model.
+- **Execution roles** — Implementer, Code Simplifier, Docs Specialist: fast,
+  capable model.
 
-- **Reasoning-heavy roles** — [Planner](.kilo/agents/planner.md), [Architector](.kilo/agents/architector.md), [Code Reviewer](.kilo/agents/code-reviewer.md), [Frontend Specialist](.kilo/agents/frontend-specialist.md): use the strongest available model (e.g., a Claude Sonnet/Opus-class model) for analysis, planning, and quality judgment.
-- **Execution roles** — [Implementer](.kilo/agents/implementer.md), [Code Simplifier](.kilo/agents/code-simplifier.md), [Docs Specialist](.kilo/agents/docs-specialist.md): use a fast, capable model (e.g., a Claude Haiku-class model) for the well-defined steps coming from the plan.
+## AI Agents
 
-The workflow and sub-agent prompts are model-independent, so you can tune each agent's model freely to your preferences and budget.
+**All AI agents must read and follow [`AGENTS.md`](AGENTS.md) before any change.**
 
-## Getting Started (New Project Setup)
+- [`brief.md`](.agent/project-info/brief.md) — core requirements (source of truth).
+- [`product.md`](.agent/project-info/product.md) — product goals, UX, non-goals.
+- [`context.md`](.agent/project-info/context.md) — living status log.
+- [`architecture.md`](.agent/project-info/architecture.md) — module map and
+  boundaries (planning-stage draft until Wave 0/1).
+- [`tech.md`](.agent/project-info/tech.md) — stack, container build harness,
+  dependency policy.
+- [`WORKFLOWS.md`](.agent/WORKFLOWS.md) and [`RULES.md`](.agent/RULES.md) —
+  workflows and rules.
 
-1. **Write the project brief** — Define the project's core requirements and scope in `.agent/project-info/brief.md`. AI agents rely on it for context across sessions; if it's not defined, agents may produce work that does not align with your goals.
-2. **Set up Git** — Configure Git for the workflow and store your credentials. See [`how-to-set-up-git.md`](docs/how-to-set-up-git.md).
-3. **Initialize project info** — Ask the planner agent to read the brief and initialize the project info, either by creating a TODO file as described in [Option 1: Using a TODO File (Recommended)](#option-1-using-a-todo-file-recommended), or by typing the request directly in the chat as described in [Option 2: Direct Chat Request](#option-2-direct-chat-request).
-
-4. **Work with the planner** — From now on, just ask the planner agent to work through TODO files, or include tasks directly in the chat. See [How to Start a Task](#how-to-start-a-task).
-
-> **Note on Project Info:** When cloning this template for a new project, the Project Info initialization workflow triggers automatically (it detects the `.agent/project-info/.initialized` marker file). The file `.agent/project-info/brief.md` defines the project's core requirements and scope — AI agents rely on it for context across sessions. To initialize, run `/critical-workflow` and ask to "initialize project info". See [`.kilo/commands/project-info-init.md`](.kilo/commands/project-info-init.md) for details. If the project brief is not defined, agents may produce work that does not align with your goals.
+Both **Kilo Code** and **opencode** agent setups are supported.
 
 ## How to Start a Task
 
-To initiate work with an AI agent, use one of the following copy-paste friendly commands in the chat.
-
-> **Note:** The same chat templates below work in both Kilo Code and opencode. opencode loads the `/critical-workflow`, `/project-info-init`, and `/project-structure` commands from `.opencode/commands/`.
+Paste one of the following templates in the chat (works in both Kilo Code and
+opencode).
 
 ### Option 1: Using a TODO File (Recommended)
 
-1. Create a new file named `YYYYMMDD-todo-X.md` inside a date-specific subdirectory under `.agent/todos/` (e.g., `.agent/todos/20260602/20260602-todo-1.md`).
-2. Populate it using one of the [recommended TODO file formats](docs/how-to-write-todo-files.md).
-3. Paste the following into the chat:
+1. Create `YYYYMMDD-todo-X.md` inside `.agent/todos/<YYYYMMDD>/` following
+   [`docs/how-to-write-todo-files.md`](docs/how-to-write-todo-files.md).
+2. Paste into the chat:
 
 ```text
 full read @AGENTS.md & follow /critical-workflow
@@ -139,33 +162,35 @@ do @/.agent/todos/<YYYYMMDD>/<YYYYMMDD>-todo-<number>.md
 
 ### Option 2: Direct Chat Request
 
-If you have a quick request, use this template:
-
 ```text
 full read @AGENTS.md & follow /critical-workflow
 do [Your specific task or request here]
 ```
 
-## AI Agent Plans
+The AI agent will ask for your approval before proceeding with plans. To skip
+approval prompts, include `Don't request me to approve plans` in the TODO file or
+chat request.
 
-The critical workflow requires the AI to generate detailed implementation plans for each task. The [Architector sub-agent](.kilo/agents/architector.md) handles analysis and planning (step 4.1b), while the [Implementer sub-agent](.kilo/agents/implementer.md) executes the plan (step 4.2). A [Code Reviewer](.kilo/agents/code-reviewer.md) and [Code Simplifier](.kilo/agents/code-simplifier.md) validate quality, a [Docs Specialist](.kilo/agents/docs-specialist.md) maintains documentation, and a [Frontend Specialist](.kilo/agents/frontend-specialist.md) produces front-end specs (4.1a) and verifies front-end implementations (4.5a) for front-end related tasks.
+## Status & Roadmap
 
-The AI agent will ask for your approval before proceeding with plans. To skip approval prompts, include in the TODO file or chat request:
+Implementation is **not started**. The path to MVP is defined as one TODO file per
+wave in [`.agent/todos/20261209/`](.agent/todos/20261209/):
 
-```text
-"Don't request me to approve plans"
-```
+| Wave | TODO file | Scope |
+| --- | --- | --- |
+| 0 | `20261209-todo-2-wave0-foundation-build-harness.md` | Cargo skeleton, Docker build harness, dev checks, docs/build.md |
+| 1 | `20261209-todo-3-wave1-domain-model-persistence.md` | Timer domain model + SQLite persistence |
+| 2 | `20261209-todo-4-wave2-app-shell-tabs.md` | egui app shell, tabs, first timer UI |
+| 3 | `20261209-todo-5-wave3-timer-lifecycle-ui.md` | Full lifecycle UI, info window, backdating |
+| 4 | `20261209-todo-6-wave4-persistence-recovery.md` | Reopen recompute, checkpoint recovery, exit options |
+| 5 | `20261209-todo-7-wave5-settings-hourly-rate.md` | Settings tab + hourly rate mode + layout |
+| 6 | `20261209-todo-8-wave6-release-packaging.md` | Windows .exe cross-build, zip packaging, MVP v1.0.0 |
 
-> **Note:** Agents generate many plan and/or report files (e.g., under `.kilo/plans/`) during the workflow. In addition to the TODO files, the amount of these "type" of files grows fast. You may delete, archive, or zip them at any time if they bother you.
+Post-MVP (deferred): system tray icon, CSV export, history search/filtering/deletion.
 
-## Troubleshooting
+The [`CHANGELOG.md`](CHANGELOG.md) stays empty until the working MVP (v1.0.0) is
+delivered; entries are added only after that milestone.
 
-### MCP Tools (Bifrost, vscode-mcp-server)
+## License
 
-Some project files reference MCP tools such as `Bifrost_*` and `vscode-mcp-server_*` (e.g., in [`.kilo/rules/tool-selection-priority.md`](.kilo/rules/tool-selection-priority.md)). These are **MCP plugin types**: they are not bundled with this project — you must install and configure the corresponding MCP servers in **VSCode** for them to be available to the agents.
-
-This should not generate problems, because the mentioned rule is environment-adaptive: when those MCP tools are not exposed in the current environment, agents fall back to the built-in tools. However, if you do find issues caused by these declarations, you can simply edit or remove them in [`.kilo/rules/tool-selection-priority.md`](.kilo/rules/tool-selection-priority.md).
-
----
-
-*Note: This workflow is actively maintained and updated to improve stability and introduce new features.*
+[MIT](LICENSE) — Copyright (c) 2026 kazuyakuza
