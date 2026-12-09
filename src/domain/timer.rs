@@ -1,6 +1,7 @@
+use crate::domain::timer_record::validate_record;
 use crate::domain::{
-    DomainError, EventKind, HourlyRate, TimerAction, TimerEvent, TimerStartRequest, TimerState,
-    UnixSeconds,
+    DomainError, EventKind, HourlyRate, TimerAction, TimerEvent, TimerRecord, TimerStartRequest,
+    TimerState, UnixSeconds,
 };
 use crate::time::format_iso_utc;
 #[derive(Debug, Clone, PartialEq)]
@@ -36,6 +37,23 @@ impl Timer {
             stopped_at: None,
             state: TimerState::Running,
             events: vec![TimerEvent::new(EventKind::Started, started_at)],
+        })
+    }
+
+    pub fn from_record(record: TimerRecord) -> Result<Timer, DomainError> {
+        validate_record(&record)?;
+        let timezone = normalize_timezone(&record.timezone)?;
+        let hourly_rate = record.hourly_rate.map(HourlyRate::new).transpose()?;
+        Ok(Timer {
+            name: record.name,
+            comment: record.comment,
+            timezone,
+            hourly_rate,
+            created_at: record.created_at,
+            started_at: record.started_at,
+            stopped_at: record.stopped_at,
+            state: record.state,
+            events: record.events,
         })
     }
 

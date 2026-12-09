@@ -25,6 +25,7 @@ pub enum DomainError {
         start: UnixSeconds,
         end: UnixSeconds,
     },
+    InconsistentTimerRecord,
 }
 
 impl Display for DomainError {
@@ -53,6 +54,9 @@ impl Display for DomainError {
             DomainError::EndBeforeStart { start, end } => {
                 write!(formatter, "end {end:?} precedes start {start:?}")
             }
+            DomainError::InconsistentTimerRecord => {
+                write!(formatter, "stored timer record is inconsistent")
+            }
         }
     }
 }
@@ -75,5 +79,12 @@ mod tests {
             action: TimerAction::Pause,
         };
         assert!(error.to_string().contains("Stopped"));
+    }
+
+    #[test]
+    fn inconsistent_record_message_names_the_record() {
+        assert!(DomainError::InconsistentTimerRecord
+            .to_string()
+            .contains("record"));
     }
 }

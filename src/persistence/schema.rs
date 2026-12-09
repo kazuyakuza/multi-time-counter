@@ -94,3 +94,8 @@ fn execute_schema_statements(transaction: &Transaction<'_>) -> Result<(), Storag
     }
     Ok(())
 }
+
+pub(super) fn prepare_connection(connection: &mut Connection) -> Result<(), StorageError> {
+    enable_foreign_keys(connection)?;
+    apply_schema(connection)
+}
