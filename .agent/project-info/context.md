@@ -9,6 +9,7 @@ NOT started.**
 ## Recent Changes
 
 - `brief.md` finalized (TempusDeck scope) and committed (`e442e7a`).
+- Definition session commits on `main`: `75fca8f` (project info, MIT license, empty changelog, README), `20256b7` (wave plan + session records), `f167c7e` (session TODO marked DONE). Not pushed to `origin` yet.
 - Template remnants removed: old CHANGELOG.md, TBD, src/.gitkeep.
 - alpine-vm MCP server registered in `.opencode/opencode.json`.
 - Definition artifacts created: MIT LICENSE (2026 kazuyakuza), empty `CHANGELOG.md`
