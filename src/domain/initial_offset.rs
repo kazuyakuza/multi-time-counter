@@ -1,9 +1,8 @@
 use crate::domain::domain_error::DomainError;
+use crate::time::{SECONDS_PER_HOUR, SECONDS_PER_MINUTE};
 
 const MINUTES_LIMIT: u32 = 60;
 const SECONDS_LIMIT: u32 = 60;
-const SECONDS_PER_HOUR: i64 = 3_600;
-const SECONDS_PER_MINUTE: i64 = 60;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OffsetSegment {

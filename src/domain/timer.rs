@@ -1,7 +1,8 @@
 use crate::domain::{
-    format_iso_utc, DomainError, EventKind, HourlyRate, TimerAction, TimerEvent, TimerStartRequest,
-    TimerState, UnixSeconds,
+    DomainError, EventKind, HourlyRate, TimerAction, TimerEvent, TimerStartRequest, TimerState,
+    UnixSeconds,
 };
+use crate::time::format_iso_utc;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Timer {
     name: Option<String>,
