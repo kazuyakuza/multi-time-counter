@@ -27,7 +27,7 @@
 - Timezone rule: each timer keeps the local timezone captured at start, even if
   the machine's timezone later changes (per-timer property).
 
-### Task 2: Time formatting helpers
+### Task 2: Time formatting helpers [DONE]
 
 - Format any timer value as HH:MM:SS with configurable visibility of the HH and SS
   segments (MM always shown; HH and SS never hidden together — enforce with a
