@@ -5,7 +5,7 @@ struct TempusDeckApp;
 
 impl TempusDeckApp {
     fn new(_cc: &eframe::CreationContext<'_>) -> Self {
-        Self::default()
+        Self
     }
 }
 
