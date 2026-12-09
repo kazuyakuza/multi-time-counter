@@ -1,6 +1,6 @@
 # TempusDeck container build harness (dev checks + Windows x86_64 GNU cross-build).
-# Rust 1.82 toolchain line on Debian bookworm (apt packages below come from Debian).
-FROM rust:1.82-bookworm
+# Modern Rust base on Debian bookworm (img-scroller-style pin; no MSRV constraint on the resolver).
+FROM rust:1.99.1-bookworm
 
 # Lint/format components on the default toolchain shipped in the base image.
 RUN rustup component add rustfmt clippy
