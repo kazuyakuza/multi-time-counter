@@ -50,7 +50,7 @@
 - Create `.gitattributes` pinning `*.sh text eol=lf` (CRLF breaks `sh` in the
   container) and ensure the script is committed with LF.
 
-### Task 4: Validate the harness end-to-end in the container
+### Task 4: Validate the harness end-to-end in the container [DONE]
 
 - Build the image once:
   `docker compose -f /multi-time-counter/docker-compose.yml build rust`.
