@@ -2,6 +2,9 @@
 
 use crate::domain::{DomainError, EventKind, TimerAction, TimerEvent, TimerState, UnixSeconds};
 
+/// Rehydration DTO carrying one timer row and its ordered event log. Public
+/// fields are the DTO exception to the private-members rule, as in
+/// `TimerStartRequest`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TimerRecord {
     pub name: Option<String>,
@@ -15,6 +18,9 @@ pub struct TimerRecord {
     pub events: Vec<TimerEvent>,
 }
 
+/// Validates a record against the rules a live `Timer` obeys: timestamps are
+/// ordered, a stop time exists only for the `Stopped` state, and replaying the
+/// event log from its start event must land on the stored state.
 pub(super) fn validate_record(record: &TimerRecord) -> Result<(), DomainError> {
     ensure_timestamps_are_ordered(record)?;
     ensure_stop_time_matches_state(record)?;

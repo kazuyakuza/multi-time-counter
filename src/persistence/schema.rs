@@ -51,12 +51,18 @@ const SCHEMA_V1_STATEMENTS: [&str; 5] = [
     CHECKPOINT_TABLE_SQL,
 ];
 
+/// Turns on foreign-key enforcement. SQLite treats `PRAGMA foreign_keys` as
+/// per-connection and ignores it inside a transaction, so every connection
+/// must set it before writing — hence `prepare_connection` runs it first.
 pub fn enable_foreign_keys(connection: &Connection) -> Result<(), StorageError> {
     connection
         .execute_batch("PRAGMA foreign_keys = ON;")
         .map_err(StorageError::from_rusqlite)
 }
 
+/// Applies the schema using `PRAGMA user_version` as the version marker: `0`
+/// means a fresh database and creates v1, `SCHEMA_VERSION` is a no-op, and any
+/// other value is rejected as `UnsupportedSchemaVersion`.
 pub fn apply_schema(connection: &mut Connection) -> Result<(), StorageError> {
     let found_version = read_user_version(connection)?;
     match found_version {

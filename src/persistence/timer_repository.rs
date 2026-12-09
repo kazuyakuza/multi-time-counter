@@ -13,6 +13,10 @@ use super::timer_transition::TimerTransition;
 use super::timer_update_error::TimerUpdateError;
 use crate::domain::{DomainError, HourlyRate, Timer, TimerAction, TimerState};
 
+/// Owns one SQLite connection. Every write (`save`, `apply_transition`) runs
+/// inside a single transaction, so an early `return` drops it and rolls back
+/// atomically. All timestamps arrive from the caller; persistence never reads
+/// a clock, which keeps writes reproducible and unit-testable.
 pub struct TimerRepository {
     connection: Connection,
 }

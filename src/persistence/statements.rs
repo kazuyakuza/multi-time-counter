@@ -1,4 +1,5 @@
-//! Named SQL statements for repository reads and writes.
+//! Named SQL statements for repository reads and writes. All DML and query SQL
+//! lives only here; DDL lives only in `schema.rs` (plan decision D9).
 
 pub(super) const INSERT_TIMER_SQL: &str = "INSERT INTO timers (name, comment, state, created_at, started_at, stopped_at, timezone, initial_offset_seconds, hourly_rate, currency_symbol) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, NULL)";
 
