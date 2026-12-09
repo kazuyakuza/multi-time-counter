@@ -9,7 +9,7 @@
 
 ## Tasks
 
-### Task 1: Timer domain model (framework-free, `src/domain/`)
+### Task 1: Timer domain model (framework-free, `src/domain/`) [DONE]
 
 - Timer entity with properties: name (optional; default = ISO date/time of creation),
   comment (optional), start/stop ISO timestamps, timezone captured at start,
