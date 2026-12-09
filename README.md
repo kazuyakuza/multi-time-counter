@@ -24,7 +24,7 @@ workflow, rules, and architectural standards.
 
 ## Key Technologies
 
-- **Rust** (toolchain pinned at 1.82 in the build container) — primary language.
+- **Rust** (toolchain pinned to `rust:1.99.1-bookworm` in the build container) — primary language.
 - **egui** — pure Rust immediate-mode GUI; single native executable, no web stack.
 - **SQLite via `rusqlite`** — local persistence for timers, events, and settings;
   no cloud, no accounts, no sync.
@@ -72,15 +72,17 @@ The host machine does **NOT** need Rust or Cargo installed.
 - Prerequisites: Alpine VM running with the project shared at `/multi-time-counter`;
   Docker + Compose plugin on the VM; AI agents use the `alpine-vm` MCP
   (`vm_status` first, then commands).
-- Container image: `rust:1.82` + `rustfmt` + `clippy` + MinGW-w64 x86_64 GNU
-  toolchain + `x86_64-pc-windows-gnu` target (set up in Wave 0).
+- Container image: `tempusdeck-rust:latest`, built from `rust:1.99.1-bookworm` with
+  `rustfmt` + `clippy` + MinGW-w64 x86_64 GNU toolchain + `x86_64-pc-windows-gnu` target.
 - Dev checks: `scripts/dev-checks.sh` runs `cargo fmt --check`,
   `cargo check --locked`, `cargo test --locked`, `cargo clippy --locked --
-  -D warnings` inside the container.
-- Windows `.exe` cross-builds inside the container (Wave 6) to a gitignored
-  `dist/` tree; runtime/GUI validation is an operator-run step on Windows.
-- Detailed guides land in [`docs/build.md`](docs/build.md) (planned, Wave 0) and
-  [`docs/build-windows.md`](docs/build-windows.md) (planned, Wave 6).
+  -D warnings` inside the container; prints one `PASS|FAIL` line per check and a
+  final summary; writes a UTC-timestamped log under `logs/checks/` (gitignored).
+- Windows `.exe` cross-builds inside the container (Wave 6) to a gitignored `dist/`
+  tree; runtime/GUI validation is an operator-run step on Windows.
+- Full guide: [`docs/build.md`](docs/build.md) (image build, dev checks, fallback
+  commands, lockfile and line-ending policy).
+- Windows release guide: [`docs/build-windows.md`](docs/build-windows.md) (planned, Wave 6).
 
 ## The Critical Workflow
 
@@ -173,8 +175,9 @@ chat request.
 
 ## Status & Roadmap
 
-Implementation is **not started**. The path to MVP is defined as one TODO file per
-wave in [`.agent/todos/20261209/`](.agent/todos/20261209/):
+Wave 0 (foundation + container build harness) is **implemented and validated**; the app
+implementation is not started. The path to MVP is defined as one TODO file per wave in
+[`.agent/todos/20261209/`](.agent/todos/20261209/):
 
 | Wave | TODO file | Scope |
 | --- | --- | --- |
