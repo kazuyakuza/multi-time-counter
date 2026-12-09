@@ -68,6 +68,8 @@ pub(super) struct CivilDateParts {
     pub(super) day: u32,
 }
 
+/// Howard Hinnant's public-domain `days_from_civil` algorithm — the inverse of
+/// `civil_date_from_days` — rewritten with named constants.
 pub(super) fn days_from_civil(parts: CivilDateParts) -> i64 {
     let shifted_year = if parts.month <= WINTER_MONTH_LIMIT {
         parts.year - 1

@@ -1,5 +1,8 @@
 use crate::time::TimeError;
 
+/// Chooses which optional segments (HH and SS) appear when a time is rendered.
+/// Minutes are always shown, and hiding both HH and SS is forbidden, so this
+/// type makes the invalid all-hidden state unrepresentable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SegmentVisibility {
     show_hours: bool,
@@ -7,6 +10,9 @@ pub struct SegmentVisibility {
 }
 
 impl SegmentVisibility {
+    /// Builds a visibility from the two flags, rejecting
+    /// `TimeError::BothSegmentsHidden` when `show_hours` and `show_seconds`
+    /// are both `false`.
     pub fn new(show_hours: bool, show_seconds: bool) -> Result<SegmentVisibility, TimeError> {
         if both_segments_hidden(show_hours, show_seconds) {
             Err(TimeError::BothSegmentsHidden)

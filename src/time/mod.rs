@@ -1,3 +1,5 @@
+//! Pure time helpers: HH:MM:SS rendering with configurable segments and ISO-8601 UTC timestamps.
+
 mod civil_date;
 mod hhmmss;
 mod iso_date_time;

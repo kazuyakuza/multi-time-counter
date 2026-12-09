@@ -38,6 +38,9 @@ impl HhMmSsParts {
     }
 }
 
+/// Renders a duration in seconds as `HH:MM:SS`, `MM:SS`, or `HH:MM` according to
+/// `visibility`. Minutes are always shown, hours are never capped, and a negative
+/// value renders its magnitude with a leading `-`.
 pub fn format_hhmmss(total_seconds: i64, visibility: SegmentVisibility) -> String {
     let body = HhMmSsParts::from_total_seconds(total_seconds.unsigned_abs()).render(visibility);
     if total_seconds < 0 {

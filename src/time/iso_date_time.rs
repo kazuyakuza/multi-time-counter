@@ -19,6 +19,9 @@ pub fn format_iso_utc(timestamp: UnixSeconds) -> String {
     )
 }
 
+/// Parses the strict 20-byte `YYYY-MM-DDTHH:MM:SSZ` form. Any deviation —
+/// including a leap second, i.e. a seconds field of `60` — is rejected with
+/// `TimeError::MalformedIsoTimestamp`.
 pub fn parse_iso_utc(text: &str) -> Result<UnixSeconds, TimeError> {
     read_iso_fields(text.as_bytes())
         .filter(fields_are_valid)
