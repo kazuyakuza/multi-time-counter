@@ -1,0 +1,17 @@
+services:
+  # Runs as root (no user: key) because the VM share is root:vboxsf mode 770; a non-root uid cannot read it.
+  rust:
+    image: tempusdeck-rust:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    working_dir: /multi-time-counter
+    volumes:
+      - /multi-time-counter:/multi-time-counter
+      - tempusdeck-target:/cargo-target
+    environment:
+      CARGO_TARGET_DIR: /cargo-target
+
+volumes:
+  tempusdeck-target:
+    name: tempusdeck-target
