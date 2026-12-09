@@ -39,7 +39,7 @@
 - Update `.gitignore` if needed for build outputs (`dist/` already covered) and
   `logs/` (already covered).
 
-### Task 3: Dev-checks harness script
+### Task 3: Dev-checks harness script [DONE]
 
 - Create `scripts/dev-checks.sh` (POSIX sh, LF line endings): runs in order
   `cargo fmt --check`, `cargo check --locked`, `cargo test --locked`,
