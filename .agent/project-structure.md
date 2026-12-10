@@ -5,7 +5,7 @@
 - src/ - application source code (crate `tempusdeck`)
   - lib.rs - library root; declares `pub mod app`, `pub mod domain`, `pub mod persistence`, `pub mod time` (the binary boots from `tempusdeck::app`)
   - main.rs - binary entry point; boots the eframe window with `tempusdeck::app::TempusDeckApp` (Wave 2 app shell)
-  - app/ - egui application shell (Wave 2 Task 1: boot wiring, state; Task 2: tab skeleton; Task 3: timer cards, debounce, state operations; Task 4: live ticking via repaint-on-tick)
+  - app/ - egui application shell (Wave 2 complete: boot wiring, app state, tabs, timer cards, debounce, boot errors, live ticking)
     - mod.rs - module declarations and public re-exports (`AppState`, `AppStateSources`, `BootError`, `TempusDeckApp`, `now_unix`)
     - tempus_deck_app.rs - `TempusDeckApp`: boot wiring (data dir, SQLite connection, machine timezone), `eframe::App` render of the selected tab, drain of deferred `TabAction`s, and repaint scheduling at `TICK_INTERVAL_MS` (250ms) only while timers run
     - app_state.rs - egui-free state over `TimerRepository`: timers by state, machine timezone, database path; `create_timer` (creation IS start), `apply` (transition) and `has_running_timers` (in-memory repaint predicate)
@@ -70,7 +70,7 @@
 - .agent/ - agent context: project-info/ (brief, product, architecture, tech, context, instructions), todos/ (wave TODO files), workflow indexes and this structure map
 - .kilo/ - Kilo Code integration: agents/, rules/, commands/ and plans/
 - .opencode/ - opencode integration: agents/, commands/ and opencode.json
-- docs/ - Documentation files (how-to-set-up-git.md, how-to-write-todo-files.md, build.md; planned: build-windows.md Wave 6, operator-validation.md Wave 6, egui UI conventions note Wave 2)
+- docs/ - Documentation files (build.md, egui-ui-conventions.md, how-to-set-up-git.md, how-to-write-todo-files.md; planned: build-windows.md Wave 6, operator-validation.md Wave 6)
 - scripts/ - container dev-check harness (dev-checks.sh; LF line endings enforced by .gitattributes)
 
 # Root files

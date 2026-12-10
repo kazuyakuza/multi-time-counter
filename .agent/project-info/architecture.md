@@ -1,12 +1,11 @@
 # Architecture
 
-> **Status (Wave 2 in progress):** the timer domain model and the SQLite persistence core
-> are implemented and unit-tested, and the `app/` egui shell exists (boot wiring,
-> egui-free app state, tabs rendering live timer cards with state-valid debounced
-> actions: Running / History / Settings; live ticking via repaint-on-tick while
-> timers run — Task 4). The settings module (`settings/`), the
-> crash-checkpoint scheduler and Windows packaging are planned and not yet
-> implemented. The source of truth for scope is `brief.md`.
+> **Status (Wave 2 complete):** the timer domain model, time helpers, SQLite persistence
+> core and the `app/` egui shell are implemented and unit-tested — shell, three tabs
+> (Running / History / Settings), timer cards with state-valid debounced actions, and
+> live ticking via running-only repaint. The settings module (`settings/`), the
+> crash-checkpoint scheduler and Windows packaging remain planned. Scope source of
+> truth: `brief.md`.
 
 ## Module Map (src/)
 
@@ -39,7 +38,7 @@ Crate `tempusdeck`. `src/lib.rs` exposes `app`, `domain`, `persistence` and `tim
   - DTOs: `StoredTimer`, `TimerTransition`, `CheckpointSnapshot`.
   - Typed errors: `StorageError`, `TimerUpdateError`.
   - Tests: in-memory SQLite under `persistence/tests/`.
-- `app/` (in progress, Wave 2) — egui shell: boot wiring in `tempus_deck_app.rs`,
+- `app/` (implemented, Wave 2) — egui shell: boot wiring in `tempus_deck_app.rs`,
   egui-free `AppState` over the repositories with `create_timer` (creation IS start)
   and `apply` (transition) operations plus the in-memory `has_running_timers`
   predicate (Tasks 1, 3 and 4), tab dispatch in `tabs.rs`
@@ -67,12 +66,9 @@ Crate `tempusdeck`. `src/lib.rs` exposes `app`, `domain`, `persistence` and `tim
    recomputed from stored timestamps (app close/crash safe).
 3. Crash checkpoint: storage exists (`CheckpointRepository`). The 5-minute save schedule,
    the clean-exit removal and the startup restore prompt are planned (Wave 4).
-4. UI reads state from the app state (loaded from the repositories) each frame
-   (immediate mode) — shell wired in Wave 2 Task 1; tab skeleton renders live lists
-   from Task 2; live timer cards with debounced state-valid buttons from Task 3
-   (button clicks queue `TabAction`s drained by the shell after rendering); frames
-   self-schedule the next repaint at a 250ms cadence only while a timer runs, staying
-   input-driven otherwise (Task 4).
+4. UI reads in-memory `AppState` lists every frame (immediate mode); button clicks
+   queue `TabAction`s that the shell drains after rendering; frames self-schedule a
+   250 ms repaint only while a timer runs and stay input-driven otherwise.
 
 ## Boundary Rules
 
@@ -102,3 +98,13 @@ Crate `tempusdeck`. `src/lib.rs` exposes `app`, `domain`, `persistence` and `tim
   put validation in `domain/`/`time/` and SQL text only in `persistence/`.
 - Gate: any `src/` change must pass the container harness `scripts/dev-checks.sh` (fmt-check,
   check, test, clippy). The host has no Cargo — see `docs/build.md`.
+- Repaint cadence rule: one `request_repaint_after(TICK_INTERVAL_MS)` call site, positioned
+  after the action drain, requested only while `AppState::has_running_timers()`;
+  paused/stopped/empty frames request no repaint.
+- Debounce rule: `DebounceClock` gates every click — keyed per (timer id, action) plus an
+  independent creation gate, 300 ms window; pattern: check `allow` → render enabled/disabled
+  → on click `mark_used` then queue the action.
+- No per-frame DB reads: repositories are queried only at boot and on `reload_from_db()`
+  after state changes or error recovery; frames read in-memory lists only.
+- Clock discipline: one `now_unix()` display read per frame plus one per drained action;
+  `clock.rs` remains the sole `SystemTime::now()` call site.
