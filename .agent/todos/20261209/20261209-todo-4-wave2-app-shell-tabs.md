@@ -37,7 +37,7 @@
   debounce (a few milliseconds) disabling buttons right after use.
 - Buttons wire to the Wave 1 domain/persistence layer; no direct DB writes from UI.
 
-### Task 4: Live ticking
+### Task 4: Live ticking [DONE]
 
 - Running timers update their elapsed readout continuously (egui repaint on
   tick); paused timers show their frozen value.
