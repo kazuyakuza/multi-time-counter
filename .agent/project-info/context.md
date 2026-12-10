@@ -2,64 +2,67 @@
 
 ## Current Work Focus
 
-Wave 1 (Timer Domain Model & SQLite Persistence Core) is **implemented, validated
-and merged** (2026-12-09/10, Critical Workflow session): framework-free domain
-model (`src/domain/`), std-only time formatting/parsing (`src/time/`), SQLite
-persistence layer (`src/persistence/`), full coverage matrix, and docs updates.
-Container gate green (`ALL CHECKS PASSED`, exit 0, 120 tests). Next: Wave 2
-(egui app shell).
+Wave 2 (egui App Shell & Tabs) is **implemented, validated and merged**
+(2026-12-10, Critical Workflow session): real eframe app shell in `src/app/`
+(boot wiring, SQLite open at boot, machine timezone), three-tab skeleton
+(Running / History / Settings placeholder), timer cards with live HH:MM:SS
+readout + state-valid buttons + 300 ms debounce, creation-as-start wired
+through the Wave 1 domain/persistence layer, and live ticking (250 ms
+repaint cadence, running-only). Container gate green (`ALL CHECKS PASSED`,
+exit 0, 144 tests); Windows cross-build exit 0. Next: Wave 3.
 
 ## Recent Changes
 
-- Wave 1 executed on branch `feat/wave1-domain-model-persistence` (merged to
-  `main`, pushed to `origin main`; feature branch deleted). All 5 TODO tasks
-  marked `[DONE]`; TODO file renamed `...-DONE.md`.
-- `src/domain/` (14 files): `Timer` entity (created directly in Running;
-  backdating at creation; per-timer timezone; immutable optional hourly rate),
-  transition table in `timer_state.rs` (`after_action`, 4 allowed pairs),
-  transitions in `timer_transitions.rs`, elapsed computation from persisted
-  timestamps in `elapsed.rs` (paused frozen at last event), rehydration via
-  `Timer::from_record(TimerRecord)` + `validate_record` (event replay), typed
-  `DomainError`. Timezone is a caller-supplied String (OS reading is Wave 2/3).
-  Injected `UnixSeconds` clock — no system-clock calls in the domain.
-- `src/time/` (8 files): `SegmentVisibility` validated type (HH/SS never both
-  hidden), `format_hhmmss` (3 renderings, `-` prefix, uncapped hours), strict
-  20-byte `parse_iso_utc` + `format_iso_utc` (moved from domain), shared
-  `time_units.rs` constants, Hinnant civil-date math in `civil_date.rs`,
-  `TimeError`.
-- `src/persistence/` (14 files + tests/): schema v1 (`PRAGMA user_version`),
-  tables `timers`/`timer_events`/`settings`/`checkpoint` per TODO;
-  `StorageError`/`TimerUpdateError` typed errors; `TimerRepository`
-  (save/load_by_id/list_by_state/apply_transition, transaction-per-write,
-  caller-supplied timestamps), `SettingsRepository`, `CheckpointRepository`
-  (single row, id=1); DML only in `statements.rs`; in-memory SQLite round-trip
-  tests under `src/persistence/tests/`. Repos take a caller-supplied
-  `Connection` — data-dir resolution is Wave 2 (app boot).
-- Coverage (Task 4): exhaustive 9-pair transition matrix, exact event
-  timestamps across 2 cycles, elapsed across pauses incl. backdated starts,
-  name/comment editability in all states + readonly-after-stop, visibility
-  invariant over all flag pairs. Gate: `ALL CHECKS PASSED` (120 tests).
-- Docs: `.agent/project-structure.md` and
-  `.agent/project-info/architecture.md` rewritten to the real module map
-  (incl. "Working Notes for AI Agents"); commit
-  `docs(wave1): fix doc accuracy for persistence boundary and transition request`.
-- Version stays 0.1.0 (no bump — documented decision in the Wave 1 global plan).
-- Known deferred items: README.md line ~141 still says "planning-stage draft
-  until Wave 0/1" (Wave 6 docs pass); consolidated time-constant dedup done in
-  Task 2; era-branch refactor of `civil_date_from_days` deferred; data-dir
-  resolution and app wiring are Wave 2; checkpoint restore logic is Wave 4;
-  defaults for settings are Wave 5.
+- Wave 2 executed on branch `feat/wave2-egui-app-shell-tabs` (merged to
+  `main` fast-forward, pushed to `origin main`; feature branch deleted).
+  All 5 TODO tasks marked `[DONE]`; TODO file renamed
+  `20261209-todo-4-wave2-app-shell-tabs-DONE.md`.
+- New dependency: `iana-time-zone = "0.1"` (machine timezone at boot;
+  `Cargo.lock` regenerated in-container; version stays 0.1.0).
+- `src/app/` (11 files): `tempus_deck_app.rs` (eframe::App, single
+  `now_unix()` read per frame, post-drain `request_repaint_after(250ms)`
+  gated by `has_running_timers`), `app_state.rs` + `app_state_tests.rs` +
+  `app_state_ticking_tests.rs` (egui-free state over repositories,
+  in-memory SQLite tests; `create_timer` = creation IS start;
+  `apply(TimerTransition)`), `boot_error.rs`, `tabs.rs` (TabView +
+  Running/History/Settings), `timer_card.rs` (card widget, ISO default
+  name, state-valid buttons, `TabAction` queue drained after render),
+  `debounce.rs` (`DebounceClock`, 300 ms, keyed (id, action) + creation
+  gate, injected `Instant` test seam), `clock.rs` (`now_unix`, sole
+  `SystemTime::now()` site), `data_dir.rs` (`%APPDATA%\TempusDeck`
+  resolution with fallback), `mod.rs`.
+- `src/domain/timer_state.rs`: only additive change — `Hash` derive on
+  `TimerAction` (needed as debounce key).
+- Docs: `docs/egui-ui-conventions.md` (new; tabs, card composition,
+  debounce, repaint rule, data flow, test placement, known gaps),
+  consolidated verification report
+  `.kilo/plans/20261209-wave2-consolidated-frontend-verification.md`,
+  `.agent/project-structure.md` and `.agent/project-info/architecture.md`
+  updated to Wave 2 reality (incl. Working Notes: repaint cadence, debounce,
+  no per-frame DB reads, clock discipline).
+- Version stays 0.1.0 (no bump until MVP v1.0.0, Wave 6).
+- Known open items: Q1 stale-frame hypothesis (paused-only session → click
+  Stop once → idle → card disappearance must not need another interaction;
+  OPEN/ESCALATED in the consolidated report — do NOT fix silently; correct
+  fix needs a planner amendment to the update() arrangement), README.md
+  stale notes at lines ~141/178 ("planning-stage draft" + similar) deferred
+  to Wave 6, `scripts/dev-checks.sh` runs clippy WITHOUT `--all-targets`
+  (test code not linted — known gap, recorded in conventions §9), Q2
+  APPDATA-fallback policy deferred. Data-dir resolution + app boot now done;
+  checkpoint scheduling/restore is Wave 4; settings UI/defaults Wave 5;
+  info window + name/comment editing + backdating input Wave 3.
 
 ## Immediate Next Steps
 
 1. Start a NEW chat session and run the Critical Workflow on the next undone
-   wave TODO file (Wave 2 — egui app shell; check `.agent/todos/20261209/` for
-   the next non-DONE file).
+   wave TODO file (Wave 3; check `.agent/todos/20261209/` for the next
+   non-DONE file — todo-4 is now `-DONE`).
 2. Process waves strictly in order (each wave depends on the previous ones).
 3. Do NOT add changelog entries until the working MVP (v1.0.0) exists (Wave 6).
 4. Each wave runs on its own `feat/<name>` branch.
-5. Wave 2 must read `.agent/project-info/architecture.md` "Working Notes for
-   AI Agents" (test placement, mod registration, container gate).
+5. Wave 3 must read `docs/egui-ui-conventions.md` and
+   `.agent/project-info/architecture.md` "Working Notes for AI Agents"
+   (repaint cadence, debounce pattern, immediate-mode data flow, gate).
 
 ## Environment Facts
 
@@ -74,6 +77,9 @@ Container gate green (`ALL CHECKS PASSED`, exit 0, 120 tests). Next: Wave 2
 - MCP caveat: cargo stderr may be missing from captured VM output — the command
   exit code is authoritative; logs under `logs/checks/` (gitignored).
 - Reference projects: `C:\repo\img-scroller\` (egui + same container harness,
-  including `scripts/dev-checks.sh` and `scripts/build-windows.sh` patterns) and
+  including `scripts/dev-checks.sh` patterns) and
   [rust-youtube-streamer](https://github.com/kazuyakuza/rust-youtube-streamer) README
   build sections.
+- Windows GUI smoke validation is manual (operator): see the operator
+  checklist in the consolidated verification report (long-list scroll,
+  live readout advancing, debounce re-enable, restart persistence, Q1 checks).
