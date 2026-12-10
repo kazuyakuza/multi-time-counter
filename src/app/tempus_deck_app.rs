@@ -1,19 +1,17 @@
-//! The eframe application shell: `new` performs boot wiring (data dir, SQLite
-//! connection, machine timezone) and owns the app state; `update` renders tabs,
-//! drains deferred actions, and schedules repaint-on-tick while timers run (D5).
+//! The eframe application shell: `with_state` receives the preloaded app
+//! state (boot wiring lives in `main.rs`); `update` renders tabs, drains
+//! deferred actions, and schedules repaint-on-tick while timers run (D5).
 
 use std::time::Duration;
 
 use eframe::egui;
 
-use super::app_state::{AppState, AppStateSources};
-use super::boot_error::BootError;
+use super::app_state::AppState;
 use super::clock::now_unix;
-use super::data_dir;
 use super::debounce::DebounceClock;
 use super::style;
 use super::tabs::{Tab, TabAction, TabView};
-use crate::persistence::{StorageError, TimerRepository, TimerTransition};
+use crate::persistence::TimerTransition;
 
 /// Repaint cadence while any timer runs: ~4 Hz ticking (global decision D5).
 const TICK_INTERVAL_MS: u64 = 250;
@@ -25,24 +23,15 @@ pub struct TempusDeckApp {
 }
 
 impl TempusDeckApp {
-    pub fn new(creation_context: &eframe::CreationContext<'_>) -> Result<Self, BootError> {
+    /// Sole construction path: receives the app state preloaded by
+    /// `main.rs` before `run_native`; applies the app-wide style once.
+    pub fn with_state(creation_context: &eframe::CreationContext<'_>, app_state: AppState) -> Self {
         style::apply(&creation_context.egui_ctx);
-        let data_directory = data_dir::boot_data_dir()?;
-        let database_path = data_directory.join(data_dir::DATABASE_FILE_NAME);
-        let connection =
-            rusqlite::Connection::open(&database_path).map_err(StorageError::from_rusqlite)?;
-        let repository = TimerRepository::new(connection)?;
-        let machine_timezone = iana_time_zone::get_timezone()?;
-        let app_state = AppState::new(AppStateSources {
-            repository,
-            machine_timezone,
-            database_path,
-        })?;
-        Ok(Self {
+        Self {
             app_state,
             debounce: DebounceClock::new(),
             selected_tab: Tab::Running,
-        })
+        }
     }
 
     /// Errors are ignored at the UI layer and the lists are reloaded

@@ -1,4 +1,4 @@
-//! egui application shell: boot wiring (`tempus_deck_app`), egui-free app state
+//! egui application shell: boot wiring (`main.rs` performs the chain via the re-exported `boot_data_dir`/`DATABASE_FILE_NAME`), egui-free app state
 //! over the repositories (`app_state`), tab dispatch (`tabs`), timer cards
 //! (`timer_card`), the action debounce (`debounce`), boot errors (`boot_error`),
 //! the visual policy (`style`) and the clock and data-dir helpers.
@@ -18,4 +18,5 @@ mod timer_card;
 pub use app_state::{AppState, AppStateSources};
 pub use boot_error::BootError;
 pub use clock::now_unix;
+pub use data_dir::{boot_data_dir, DATABASE_FILE_NAME};
 pub use tempus_deck_app::TempusDeckApp;
