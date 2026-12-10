@@ -4,10 +4,10 @@
 
 - src/ - application source code (crate `tempusdeck`)
   - lib.rs - library root; declares `pub mod app`, `pub mod domain`, `pub mod persistence`, `pub mod time` (the binary boots from `tempusdeck::app`)
-  - main.rs - binary entry point; boots the eframe window with `tempusdeck::app::TempusDeckApp` (Wave 2 app shell)
-  - app/ - egui application shell (Wave 2 complete: boot wiring, app state, tabs, timer cards, debounce, boot errors, live ticking, visual style)
-    - mod.rs - module declarations and public re-exports (`AppState`, `AppStateSources`, `BootError`, `TempusDeckApp`, `now_unix`)
-    - tempus_deck_app.rs - `TempusDeckApp`: boot wiring (data dir, SQLite connection, machine timezone), `eframe::App` render of the selected tab, drain of deferred `TabAction`s, and repaint scheduling at `TICK_INTERVAL_MS` (250ms) only while timers run
+  - main.rs - binary entry point; boots the app state (data dir → SQLite connection → machine timezone) BEFORE `eframe::run_native`, then opens the window sized to the timer-list content via `TempusDeckApp::with_state` (Wave 2 app shell); boot failures propagate to stderr with a non-zero exit and no window (release GUI failure is silent)
+  - app/ - egui application shell (Wave 2 complete: app state, tabs, timer cards, debounce, boot errors, live ticking, visual style and window sizing; boot wiring lives in `main.rs`)
+    - mod.rs - module declarations (incl. `window_sizing`) and public re-exports (`AppState`, `AppStateSources`, `BootError`, `TempusDeckApp`, `now_unix`, `boot_data_dir`, `DATABASE_FILE_NAME`, `content_size`)
+    - tempus_deck_app.rs - `TempusDeckApp`: sole `with_state` constructor (receives the state booted in `main.rs`; runs `style::apply` once, never per frame), the one-shot first-frame `fit_window_to_content` clamp (the Wave 5 layout-switch hook), `eframe::App` render of the selected tab, drain of deferred `TabAction`s, and repaint scheduling at `TICK_INTERVAL_MS` (250ms) only while timers run
     - app_state.rs - egui-free state over `TimerRepository`: timers by state, merged `active_timers_newest_first` view (running ∪ paused, creation id descending, rebuilt only on reload so pause/resume never moves a card), machine timezone, database path; `create_timer` (creation IS start), `apply` (transition) and `has_running_timers` (in-memory repaint predicate)
     - app_state_tests.rs - `AppState` tests (compiled via `#[path]` from app_state.rs)
     - app_state_ticking_tests.rs - `has_running_timers` predicate tests over empty/running/paused/stopped states (compiled via `#[path]` from app_state.rs)
@@ -15,7 +15,9 @@
     - boot_error.rs - `BootError`: boot failure types (data dir, storage, timezone) with `Display`/`Error`/`From` impls
     - tabs.rs - tab dispatch: selector row, Running tab (renders the single merged active list, newest first, + "New timer" button), read-only History tab (stopped cards), Settings placeholder (Wave 5); user actions are queued as `TabAction` for the shell to drain
     - timer_card.rs - `TimerCard` widget per stored timer: name, live HH:MM:SS readout, ISO start timestamp plus (when stopped) ISO stop timestamp, state-valid action buttons gated by `DebounceClock`; rendering only (defers actions); card hierarchy: primary elapsed readout, secondary name/dates, tertiary buttons (sized via `style.rs`)
-    - style.rs - single source of visual constants (text sizes, card spacing) plus `apply`: the one-shot app-wide egui text-style application run from the `TempusDeckApp` constructor; sizes pinned by the frontend spec revision; conventions in docs/egui-ui-conventions.md
+    - style.rs - single source of visual constants (text sizes, card spacing, and the `window_sizing` sizing constants that derive from card metrics, frozen by spec R5.2) plus `apply`: the one-shot app-wide egui text-style application run from the `TempusDeckApp::with_state` constructor; sizes pinned by the frontend spec revision; conventions in docs/egui-ui-conventions.md
+    - window_sizing.rs - egui-free launch fit-to-content estimator `content_size(timer_count, stopped_count, screen)`: the initial size is content-derived, fits the larger list, floors at the min window, and caps by the monitor last (cap wins over the floor); the app applies it once on the first frame; constants in `style.rs`
+    - window_sizing_tests.rs - `content_size` formula tests: empty/single-card floor, growth, larger-tab drives, width independence, screen cap, tiny-screen wins, no-cap (compiled via `#[path]` from window_sizing.rs)
     - debounce.rs - `DebounceClock`: click gates keyed per (timer id, action) plus an independent creation gate (`BUTTON_DEBOUNCE_MS` = 300ms)
     - clock.rs - sole Unix wall-clock call site; `now_unix` maps `SystemTime::now()` to `UnixSeconds` (click gates use `debounce.rs`'s `Instant`, injectable in tests)
     - data_dir.rs - data-dir resolution (`%APPDATA%\TempusDeck`, fallback to current dir) and `DATABASE_FILE_NAME`

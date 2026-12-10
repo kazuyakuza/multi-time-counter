@@ -1,9 +1,13 @@
 //! egui-free window-size estimation for the launch fit-to-content rule
-//! (D-F / R5.2): fits the larger of the Running and History lists, floors at
-//! the minimum window, and caps by the monitor when it is known. Constants
-//! live in `style.rs`; this module owns only the formula. Width never
-//! depends on the timer counts. The Wave 5 vertical/horizontal switch will
-//! reuse `content_size` after changing the layout.
+//! (D-F / R5.2): the initial size is content-derived — it fits the larger of
+//! the Running and History lists, floors at the minimum window, and caps by
+//! the monitor when it is known (the cap is last and wins over the floor).
+//! The app applies this as a one-shot clamp on the first frame
+//! (`tempus_deck_app::fit_window_to_content`), so later frames never fight
+//! user resizes. Constants live in `style.rs`; this module owns only the
+//! formula. Width never depends on the timer counts. The Wave 5
+//! vertical/horizontal switch will reuse `content_size` after changing the
+//! layout.
 
 use super::style;
 

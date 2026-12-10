@@ -12,7 +12,10 @@ Contents: [Module Map](#module-map-src) · [Data Flow](#data-flow) · [Boundary 
 ## Module Map (src/)
 
 Crate `tempusdeck`. `src/lib.rs` exposes `app`, `domain`, `persistence` and `time`.
-`src/main.rs` is the binary entry point: it boots the eframe window with `TempusDeckApp`.
+`src/main.rs` is the binary entry point: it boots the app state (data dir → SQLite
+connection → machine timezone) before `eframe::run_native`, then opens the window
+sized to the timer-list content via `TempusDeckApp::with_state`; boot failures
+propagate to stderr with a non-zero exit and no window.
 
 - `domain/` (implemented) — framework-free timer model; imports only `crate::time` and std.
   - `Timer` entity with private fields: name, comment, timezone captured at start,
@@ -40,7 +43,8 @@ Crate `tempusdeck`. `src/lib.rs` exposes `app`, `domain`, `persistence` and `tim
   - DTOs: `StoredTimer`, `TimerTransition`, `CheckpointSnapshot`.
   - Typed errors: `StorageError`, `TimerUpdateError`.
   - Tests: in-memory SQLite under `persistence/tests/`.
-- `app/` (implemented, Wave 2) — egui shell: boot wiring in `tempus_deck_app.rs`,
+- `app/` (implemented, Wave 2) — egui shell: boot wiring in `main.rs` (before
+  `run_native`),
   egui-free `AppState` over the repositories with `create_timer` (creation IS start)
   and `apply` (transition) operations plus the in-memory `has_running_timers`
   predicate (Tasks 1, 3 and 4); the state keeps a merged
@@ -53,17 +57,20 @@ Crate `tempusdeck`. `src/lib.rs` exposes `app`, `domain`, `persistence` and `tim
   card per stored timer with a visual hierarchy — primary live HH:MM:SS elapsed
    readout, secondary name heading + ISO timestamps (Started always; Stopped on
    stopped cards), tertiary state-valid buttons —
-  sized from `style.rs`, the single source of text-size/spacing constants whose
-  one-shot `apply` runs once in `TempusDeckApp::new` (boot, never per frame) and
-  keeps default egui fonts, colors and theme; `debounce.rs` gates clicks per
+   sized from `style.rs`, the single source of text-size/spacing/window-sizing
+   constants whose one-shot `apply` runs once in `TempusDeckApp::with_state` (boot,
+   never per frame) and
+   keeps default egui fonts, colors and theme; `debounce.rs` gates clicks per
   `(timer, action)` plus an independent creation gate (Task 3); user actions
   queue as `TabAction` and the shell drains them
   post-render; while any timer runs the shell schedules its own repaint every
   `TICK_INTERVAL_MS` (250ms) and stays idle otherwise, so readouts tick and the
   debounce re-enable becomes observable (Task 4); sole Unix wall-clock call site
-  (`clock.rs`; click gates use `debounce.rs`'s `Instant`, injectable in tests) and
-  data-dir resolution (`data_dir.rs`). Planned: info window (Wave 3), dialogs — exit
-  confirm and crash restore prompt (Wave 4), layout switching (Wave 5).
+   (`clock.rs`; click gates use `debounce.rs`'s `Instant`, injectable in tests) and
+   data-dir resolution (`data_dir.rs`); `window_sizing.rs` (egui-free) estimates the
+   launch window size from the timer-list content (constants in `style.rs`), and the
+   shell applies a one-shot first-frame fit. Planned: info window (Wave 3), dialogs —
+   exit confirm and crash restore prompt (Wave 4), layout switching (Wave 5).
 - `settings/` (planned, Wave 5) — the user's settings choices (segment visibility, layout
   orientation, exit behavior, hourly-rate defaults). Segment-visibility validation already
   lives in `time/`.
@@ -115,9 +122,16 @@ Crate `tempusdeck`. `src/lib.rs` exposes `app`, `domain`, `persistence` and `tim
 - Debounce rule: `DebounceClock` gates every click — keyed per (timer id, action) plus an
   independent creation gate, 300 ms window; pattern: check `allow` → render enabled/disabled
   → on click `mark_used` then queue the action.
-- Style rule: all text sizes and card spacing are `app/style.rs` constants — no hard-coded
+- Style rule: all text sizes, card spacing and window-sizing values are `app/style.rs`
+  constants — no hard-coded
   sizes in rendering files; `style::apply` mutates only `text_styles` once per app lifetime;
   card hierarchy: primary elapsed readout, secondary name/dates, tertiary buttons.
+- Window sizing rule: `main.rs` sets the launch inner size from
+  `window_sizing::content_size(active, stopped, None)` (constants in `style.rs`,
+  content-derived, frozen by spec R5.2); the shell applies a one-shot clamp on the
+  FIRST `update` via `fit_window_to_content` (read `input.viewport().monitor_size`,
+  send `ViewportCommand::InnerSize(Vec2)`), never re-fitting after user resizes; the
+  unguarded `fit_window_to_content` is the Wave 5 layout-switch hook.
 - No per-frame DB reads: repositories are queried only at boot and on `reload_from_db()`
   after state changes or error recovery; frames read in-memory lists only.
 - Clock discipline: one `now_unix()` display read per frame plus one per drained action;
