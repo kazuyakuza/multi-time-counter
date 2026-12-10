@@ -11,7 +11,7 @@
 
 ## Tasks
 
-### Task 1: Main window shell
+### Task 1: Main window shell [DONE]
 
 - Replace the Wave 0 placeholder window with the real `eframe` app shell
   (`src/app/`): fixed app title, resizable window, single-window UI (info window
