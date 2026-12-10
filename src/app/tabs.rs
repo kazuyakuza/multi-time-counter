@@ -1,12 +1,13 @@
-//! Tab dispatch stub: the selector row and real tab contents arrive in Wave 2
-//! Task 2; layout switching reuses this content in Wave 5.
+//! Tab dispatch: top-level selector row (Running | History | Settings) and the
+//! three tab contents. Row rendering is provisional — Task 3 replaces it with
+//! timer cards (`timer_card.rs`); layout switching reuses this content in Wave 5.
 
 use eframe::egui;
 
 use super::app_state::AppState;
+use crate::domain::{Timer, TimerState};
+use crate::time::format_iso_utc;
 
-/// The selector row that constructs `History` and `Settings` arrives in Wave 2 Task 2.
-#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
     Running,
@@ -14,37 +15,93 @@ pub enum Tab {
     Settings,
 }
 
+impl Tab {
+    fn label(self) -> &'static str {
+        match self {
+            Tab::Running => "Running",
+            Tab::History => "History",
+            Tab::Settings => "Settings",
+        }
+    }
+}
+
 /// Param-object exception to the max-args rule: carries state + selection together.
 pub struct TabView<'a> {
     pub app_state: &'a AppState,
-    pub selected: Tab,
+    pub selected: &'a mut Tab,
 }
 
 impl TabView<'_> {
-    pub fn render(&self, ui: &mut egui::Ui) {
-        match self.selected {
-            Tab::Running => self.running(ui),
-            Tab::History => self.history(ui),
-            Tab::Settings => self.settings(ui),
+    pub fn show(&mut self, ui: &mut egui::Ui) {
+        self.show_selector_row(ui);
+        ui.separator();
+        match *self.selected {
+            Tab::Running => self.render_running_tab(ui),
+            Tab::History => self.render_history_tab(ui),
+            Tab::Settings => self.render_settings_tab(ui),
         }
     }
 
-    fn running(&self, ui: &mut egui::Ui) {
-        ui.heading("Running");
-        let active_count =
-            self.app_state.running_timers().len() + self.app_state.paused_timers().len();
-        ui.label(format!("{active_count} active timer(s)"));
+    fn show_selector_row(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|selector| {
+            for tab in [Tab::Running, Tab::History, Tab::Settings] {
+                let is_selected = tab == *self.selected;
+                if selector
+                    .selectable_label(is_selected, tab.label())
+                    .clicked()
+                {
+                    *self.selected = tab;
+                }
+            }
+        });
     }
 
-    fn history(&self, ui: &mut egui::Ui) {
-        ui.heading("History");
-        ui.label(format!(
-            "{} stopped timer(s)",
-            self.app_state.stopped_timers().len()
-        ));
+    fn render_running_tab(&self, ui: &mut egui::Ui) {
+        ui.heading(Tab::Running.label());
+        let has_active_timers = !self.app_state.running_timers().is_empty()
+            || !self.app_state.paused_timers().is_empty();
+        if has_active_timers {
+            for stored_timer in self.app_state.running_timers() {
+                provisional_running_row(ui, stored_timer.timer());
+            }
+            for stored_timer in self.app_state.paused_timers() {
+                provisional_running_row(ui, stored_timer.timer());
+            }
+        } else {
+            ui.label("No active timers.");
+        }
     }
 
-    fn settings(&self, ui: &mut egui::Ui) {
-        ui.heading("Settings");
+    fn render_history_tab(&self, ui: &mut egui::Ui) {
+        ui.heading(Tab::History.label());
+        if self.app_state.stopped_timers().is_empty() {
+            ui.label("No stopped timers.");
+            return;
+        }
+        for stored_timer in self.app_state.stopped_timers() {
+            provisional_stopped_row(ui, stored_timer.timer());
+        }
     }
+
+    fn render_settings_tab(&self, ui: &mut egui::Ui) {
+        ui.heading(Tab::Settings.label());
+        ui.label("Settings (implemented in Wave 5).");
+    }
+}
+
+fn provisional_running_row(ui: &mut egui::Ui, timer: &Timer) {
+    let state_text = match timer.state() {
+        TimerState::Running => "Running",
+        TimerState::Paused => "Paused",
+        TimerState::Stopped => "Stopped",
+    };
+    ui.label(format!("{} — {}", timer.display_name(), state_text));
+}
+
+fn provisional_stopped_row(ui: &mut egui::Ui, timer: &Timer) {
+    let stop_text = timer
+        .stopped_at()
+        .map(format_iso_utc)
+        .unwrap_or_else(|| "-".to_string());
+    ui.label(format!("{} — {}", timer.display_name(), stop_text));
 }

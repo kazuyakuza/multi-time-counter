@@ -37,11 +37,11 @@ impl TempusDeckApp {
 impl eframe::App for TempusDeckApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         egui::CentralPanel::default().show(ctx, |ui| {
-            TabView {
+            let mut tab_view = TabView {
                 app_state: &self.app_state,
-                selected: self.selected_tab,
-            }
-            .render(ui);
+                selected: &mut self.selected_tab,
+            };
+            tab_view.show(ui);
         });
     }
 }
