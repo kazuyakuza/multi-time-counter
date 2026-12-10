@@ -1,14 +1,15 @@
 //! Tab dispatch: top-level selector row (Running | History | Settings) and the
-//! three tab contents — Running lists running+paused timers, History is a
-//! read-only list of stopped timers, Settings is a Wave 5 placeholder. Row
-//! rendering is provisional — Task 3 replaces it with timer cards
-//! (`timer_card.rs`); layout switching reuses this content in Wave 5.
+//! three tab contents — Running lists running+paused timers as cards, History
+//! is a read-only list of stopped cards, Settings is a Wave 5 placeholder. The
+//! Running tab hosts the "New timer" action. Layout switching reuses this
+//! content in Wave 5.
 
 use eframe::egui;
 
 use super::app_state::AppState;
-use crate::domain::{Timer, TimerState};
-use crate::time::format_iso_utc;
+use super::debounce::DebounceClock;
+use super::timer_card::TimerCard;
+use crate::domain::{TimerAction, UnixSeconds};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
@@ -27,10 +28,21 @@ impl Tab {
     }
 }
 
-/// Param-object exception to the max-args rule: carries state + selection together.
+/// One user-initiated action queued by the tab content and applied by
+/// `TempusDeckApp` after rendering (T3-D3).
+pub enum TabAction {
+    CreateTimer,
+    Apply { timer_id: i64, action: TimerAction },
+}
+
+/// Param-object exception to the max-args rule: carries state + selection + now
+/// plus the per-frame debounce and deferred-action queue.
 pub struct TabView<'a> {
     pub app_state: &'a AppState,
     pub selected: &'a mut Tab,
+    pub now: UnixSeconds,
+    pub debounce: &'a mut DebounceClock,
+    pub actions: &'a mut Vec<TabAction>,
 }
 
 impl TabView<'_> {
@@ -54,52 +66,73 @@ impl TabView<'_> {
         *self.selected = selection;
     }
 
-    fn render_running_tab(&self, ui: &mut egui::Ui) {
+    fn render_running_tab(&mut self, ui: &mut egui::Ui) {
         ui.heading(Tab::Running.label());
-        let has_active_timers = !self.app_state.running_timers().is_empty()
-            || !self.app_state.paused_timers().is_empty();
-        if has_active_timers {
-            for stored_timer in self.app_state.running_timers() {
-                provisional_running_row(ui, stored_timer.timer());
-            }
-            for stored_timer in self.app_state.paused_timers() {
-                provisional_running_row(ui, stored_timer.timer());
-            }
-        } else {
-            ui.label("No active timers.");
+        self.show_new_timer_button(ui);
+        egui::ScrollArea::vertical().show(ui, |scroll_ui| {
+            self.render_active_cards(scroll_ui);
+        });
+    }
+
+    fn show_new_timer_button(&mut self, ui: &mut egui::Ui) {
+        let enabled = self.debounce.allow_creation();
+        let response = ui.add_enabled(enabled, egui::Button::new("New timer"));
+        if response.clicked() {
+            self.debounce.mark_creation_used();
+            self.actions.push(TabAction::CreateTimer);
         }
     }
 
-    fn render_history_tab(&self, ui: &mut egui::Ui) {
-        ui.heading(Tab::History.label());
-        if self.app_state.stopped_timers().is_empty() {
-            ui.label("No stopped timers.");
+    fn render_active_cards(&mut self, scroll_ui: &mut egui::Ui) {
+        if !self.has_active_timers() {
+            scroll_ui.label("No active timers.");
             return;
         }
-        for stored_timer in self.app_state.stopped_timers() {
-            provisional_stopped_row(ui, stored_timer.timer());
+        for stored_timer in self.app_state.running_timers() {
+            let mut card = TimerCard {
+                stored_timer,
+                now: self.now,
+                debounce: &mut *self.debounce,
+                actions: &mut *self.actions,
+            };
+            card.show(scroll_ui);
         }
+        for stored_timer in self.app_state.paused_timers() {
+            let mut card = TimerCard {
+                stored_timer,
+                now: self.now,
+                debounce: &mut *self.debounce,
+                actions: &mut *self.actions,
+            };
+            card.show(scroll_ui);
+        }
+    }
+
+    fn has_active_timers(&self) -> bool {
+        !self.app_state.running_timers().is_empty() || !self.app_state.paused_timers().is_empty()
+    }
+
+    fn render_history_tab(&mut self, ui: &mut egui::Ui) {
+        ui.heading(Tab::History.label());
+        egui::ScrollArea::vertical().show(ui, |scroll_ui| {
+            if self.app_state.stopped_timers().is_empty() {
+                scroll_ui.label("No stopped timers.");
+                return;
+            }
+            for stored_timer in self.app_state.stopped_timers() {
+                let mut card = TimerCard {
+                    stored_timer,
+                    now: self.now,
+                    debounce: &mut *self.debounce,
+                    actions: &mut *self.actions,
+                };
+                card.show(scroll_ui);
+            }
+        });
     }
 
     fn render_settings_tab(&self, ui: &mut egui::Ui) {
         ui.heading(Tab::Settings.label());
         ui.label("Settings (implemented in Wave 5).");
     }
-}
-
-fn provisional_running_row(ui: &mut egui::Ui, timer: &Timer) {
-    let state_text = match timer.state() {
-        TimerState::Running => "Running",
-        TimerState::Paused => "Paused",
-        TimerState::Stopped => "Stopped",
-    };
-    ui.label(format!("{} — {}", timer.display_name(), state_text));
-}
-
-fn provisional_stopped_row(ui: &mut egui::Ui, timer: &Timer) {
-    let stop_text = timer
-        .stopped_at()
-        .map(format_iso_utc)
-        .unwrap_or_else(|| "-".to_string());
-    ui.label(format!("{} — {}", timer.display_name(), stop_text));
 }

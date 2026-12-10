@@ -1,0 +1,98 @@
+//! One timer card: display name, live HH:MM:SS elapsed readout, start (or
+//! stop) ISO date/time, and the state-valid action buttons with debounce.
+//! Rendering only: actions are deferred through `TabAction` and applied by
+//! `TempusDeckApp`; no repository or connection access lives here.
+
+use eframe::egui;
+
+use super::debounce::DebounceClock;
+use super::tabs::TabAction;
+use crate::domain::{elapsed_seconds, TimerAction, TimerState, UnixSeconds};
+use crate::persistence::StoredTimer;
+use crate::time::{format_hhmmss, format_iso_utc, SegmentVisibility};
+
+const CARD_SPACING: f32 = 8.0;
+const ELAPSED_ERROR_TEXT: &str = "--:--:--";
+
+/// Param-object exception to the max-args rule: everything one card needs per frame.
+pub struct TimerCard<'a> {
+    pub stored_timer: &'a StoredTimer,
+    pub now: UnixSeconds,
+    pub debounce: &'a mut DebounceClock,
+    pub actions: &'a mut Vec<TabAction>,
+}
+
+impl TimerCard<'_> {
+    pub fn show(&mut self, ui: &mut egui::Ui) {
+        egui::Frame::group(ui.style()).show(ui, |card_ui| {
+            self.render_name(card_ui);
+            self.render_elapsed(card_ui);
+            self.render_timestamp(card_ui);
+            self.render_buttons(card_ui);
+        });
+        ui.add_space(CARD_SPACING);
+    }
+
+    fn render_name(&self, ui: &mut egui::Ui) {
+        ui.label(self.stored_timer.timer().display_name());
+    }
+
+    fn render_elapsed(&self, ui: &mut egui::Ui) {
+        ui.label(self.elapsed_text());
+    }
+
+    fn elapsed_text(&self) -> String {
+        match elapsed_seconds(self.stored_timer.timer(), self.now) {
+            Ok(seconds) => format_hhmmss(seconds, SegmentVisibility::all_visible()),
+            Err(_) => ELAPSED_ERROR_TEXT.to_string(),
+        }
+    }
+
+    fn render_timestamp(&self, ui: &mut egui::Ui) {
+        let timer = self.stored_timer.timer();
+        match timer.state() {
+            TimerState::Stopped => {
+                let stop_text = timer
+                    .stopped_at()
+                    .map(format_iso_utc)
+                    .unwrap_or_else(|| "-".to_string());
+                ui.label(format!("Stopped: {stop_text}"));
+            }
+            _ => {
+                ui.label(format!("Started: {}", format_iso_utc(timer.started_at())));
+            }
+        }
+    }
+
+    fn render_buttons(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|row| match self.stored_timer.timer().state() {
+            TimerState::Running => {
+                self.render_action_button(row, TimerAction::Pause);
+                self.render_action_button(row, TimerAction::Stop);
+            }
+            TimerState::Paused => {
+                self.render_action_button(row, TimerAction::Resume);
+                self.render_action_button(row, TimerAction::Stop);
+            }
+            TimerState::Stopped => {}
+        });
+    }
+
+    fn render_action_button(&mut self, ui: &mut egui::Ui, action: TimerAction) {
+        let timer_id = self.stored_timer.id();
+        let enabled = self.debounce.allow(timer_id, action);
+        let response = ui.add_enabled(enabled, egui::Button::new(button_label(action)));
+        if response.clicked() {
+            self.debounce.mark_used(timer_id, action);
+            self.actions.push(TabAction::Apply { timer_id, action });
+        }
+    }
+}
+
+fn button_label(action: TimerAction) -> &'static str {
+    match action {
+        TimerAction::Pause => "Pause",
+        TimerAction::Resume => "Resume",
+        TimerAction::Stop => "Stop",
+    }
+}

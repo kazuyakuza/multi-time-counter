@@ -1,17 +1,21 @@
 //! The eframe application shell: `new` performs boot wiring (data dir, SQLite
 //! connection, machine timezone) and owns the app state; `update` renders the
-//! selected tab through `tabs::TabView`.
+//! selected tab through `tabs::TabView` and drains deferred user actions.
 
 use eframe::egui;
 
 use super::app_state::{AppState, AppStateSources};
 use super::boot_error::BootError;
+use super::clock::now_unix;
 use super::data_dir;
-use super::tabs::{Tab, TabView};
-use crate::persistence::{StorageError, TimerRepository};
+use super::debounce::DebounceClock;
+use super::tabs::{Tab, TabAction, TabView};
+use crate::domain::TimerAction;
+use crate::persistence::{StorageError, TimerRepository, TimerTransition};
 
 pub struct TempusDeckApp {
     app_state: AppState,
+    debounce: DebounceClock,
     selected_tab: Tab,
 }
 
@@ -30,19 +34,60 @@ impl TempusDeckApp {
         })?;
         Ok(Self {
             app_state,
+            debounce: DebounceClock::new(),
             selected_tab: Tab::Running,
         })
+    }
+
+    /// Errors are ignored at the UI layer and the lists are reloaded
+    /// defensively (T3-D5: no-op + reload; no logging dependency in Wave 2).
+    fn create_timer(&mut self) {
+        let now = now_unix();
+        if self.app_state.create_timer(now).is_err() {
+            let _ = self.app_state.reload_from_db();
+        }
+    }
+
+    fn apply_action(&mut self, timer_id: i64, action: TimerAction) {
+        let transition = TimerTransition {
+            timer_id,
+            action,
+            at: now_unix(),
+        };
+        if self.app_state.apply(transition).is_err() {
+            let _ = self.app_state.reload_from_db();
+        }
+    }
+
+    fn drain_actions(&mut self, actions: Vec<TabAction>) {
+        for tab_action in actions {
+            match tab_action {
+                TabAction::CreateTimer => self.create_timer(),
+                TabAction::Apply { timer_id, action } => self.apply_action(timer_id, action),
+            }
+        }
     }
 }
 
 impl eframe::App for TempusDeckApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        let mut actions = Vec::new();
+        let now = now_unix();
         egui::CentralPanel::default().show(ctx, |ui| {
+            let Self {
+                app_state,
+                debounce,
+                selected_tab,
+            } = self;
             let mut tab_view = TabView {
-                app_state: &self.app_state,
-                selected: &mut self.selected_tab,
+                app_state: &*app_state,
+                selected: selected_tab,
+                now,
+                debounce,
+                actions: &mut actions,
             };
             tab_view.show(ui);
         });
+        self.drain_actions(actions);
     }
 }
