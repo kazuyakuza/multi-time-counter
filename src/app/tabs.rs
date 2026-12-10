@@ -85,12 +85,11 @@ impl<'a> TabView<'a> {
     }
 
     fn render_active_cards(&mut self, scroll_ui: &mut egui::Ui) {
-        if !self.has_active_timers() {
+        if self.app_state.active_timers_newest_first().is_empty() {
             scroll_ui.label("No active timers.");
             return;
         }
-        self.render_cards(scroll_ui, self.app_state.running_timers());
-        self.render_cards(scroll_ui, self.app_state.paused_timers());
+        self.render_cards(scroll_ui, self.app_state.active_timers_newest_first());
     }
 
     fn render_cards(&mut self, scroll_ui: &mut egui::Ui, stored_timers: &'a [StoredTimer]) {
@@ -103,10 +102,6 @@ impl<'a> TabView<'a> {
             };
             card.show(scroll_ui);
         }
-    }
-
-    fn has_active_timers(&self) -> bool {
-        !self.app_state.running_timers().is_empty() || !self.app_state.paused_timers().is_empty()
     }
 
     fn render_history_tab(&mut self, ui: &mut egui::Ui) {

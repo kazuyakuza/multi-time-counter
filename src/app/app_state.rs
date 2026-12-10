@@ -1,7 +1,10 @@
 //! egui-free application state: timers loaded by state plus the two operations
 //! the UI may invoke — `create_timer` (creation IS start) and `apply` (state
 //! transition). All persistence goes through `TimerRepository`; the UI layer
-//! never writes to the database directly.
+//! never writes to the database directly. The state also keeps
+//! `active_timers_newest_first`, a merged running ∪ paused view ordered by
+//! creation id descending, rebuilt only inside `reload_from_db` so a pause/resume
+//! reload can never reorder an active card.
 
 use std::path::{Path, PathBuf};
 
@@ -17,6 +20,7 @@ pub struct AppState {
     running_timers: Vec<StoredTimer>,
     paused_timers: Vec<StoredTimer>,
     stopped_timers: Vec<StoredTimer>,
+    active_timers_newest_first: Vec<StoredTimer>,
 }
 
 /// DTO exception to the max-args rule (same precedent as `TimerStartRequest`).
@@ -35,6 +39,7 @@ impl AppState {
             running_timers: Vec::new(),
             paused_timers: Vec::new(),
             stopped_timers: Vec::new(),
+            active_timers_newest_first: Vec::new(),
         };
         state.reload_from_db()?;
         Ok(state)
@@ -44,6 +49,11 @@ impl AppState {
         self.running_timers = self.repository.list_by_state(TimerState::Running)?;
         self.paused_timers = self.repository.list_by_state(TimerState::Paused)?;
         self.stopped_timers = self.repository.list_by_state(TimerState::Stopped)?;
+        self.active_timers_newest_first = self.running_timers.clone();
+        self.active_timers_newest_first
+            .extend(self.paused_timers.iter().cloned());
+        self.active_timers_newest_first
+            .sort_by_key(|stored_timer| std::cmp::Reverse(stored_timer.id()));
         Ok(())
     }
 
@@ -53,6 +63,14 @@ impl AppState {
 
     pub fn paused_timers(&self) -> &[StoredTimer] {
         &self.paused_timers
+    }
+
+    /// Merged running ∪ paused view, creation id descending (newest first).
+    /// Rebuilt only in `reload_from_db`; order depends solely on the persisted
+    /// creation id, so pause/resume keeps every card in place, a new timer
+    /// appears first and a stopped timer disappears.
+    pub fn active_timers_newest_first(&self) -> &[StoredTimer] {
+        &self.active_timers_newest_first
     }
 
     pub fn stopped_timers(&self) -> &[StoredTimer] {
@@ -108,3 +126,7 @@ mod tests;
 #[cfg(test)]
 #[path = "app_state_ticking_tests.rs"]
 mod ticking_tests;
+
+#[cfg(test)]
+#[path = "app_state_ordering_tests.rs"]
+mod ordering_tests;
