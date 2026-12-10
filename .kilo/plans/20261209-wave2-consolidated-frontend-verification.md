@@ -53,7 +53,7 @@ File:line references were re-checked against the source at the reviewed HEAD bef
 | Q2 | Task 1 report §3 | Missing/blank Windows `APPDATA` falls back to the launch directory (matches the approved Task 1 plan, diverges from spec wording). | OPEN — policy clarification deferred to a later wave/planner | Record only; no code change in Task 5. |
 | Scroll region | Task 2 report §3 | Long lists lacked a scroll area. | RESOLVED | `egui::ScrollArea` around Running/History lists landed in Task 3 (`src/app/tabs.rs:73-75,114-120`). |
 | Debounce runtime visibility | Task 3 report §4 Q1 | Disabled-state feedback and idle re-enable need runtime confirmation. | FOLDED into §6 operator checks | Record only. |
-| Clippy `--all-targets` gap | Wave tooling observation | `scripts/dev-checks.sh:45` runs `cargo clippy --locked -- -D warnings` WITHOUT `--all-targets`, so `#[cfg(test)]` code is not linted. | OPEN — known gap, **do not fix in this task** | Recorded in the issues register AND as a "Known gaps" note in `docs/egui-ui-conventions.md` (§7). Any change to `scripts/dev-checks.sh` is out of scope. |
+| Clippy `--all-targets` gap | Wave tooling observation | `scripts/dev-checks.sh:45` runs `cargo clippy --locked -- -D warnings` WITHOUT `--all-targets`, so `#[cfg(test)]` code is not linted. | OPEN — known gap, **do not fix in this task** | Recorded in the issues register AND as a "Known gaps" note in `docs/egui-ui-conventions.md` (§9). Any change to `scripts/dev-checks.sh` is out of scope. |
 
 ## 5. Out-of-scope / deferred
 

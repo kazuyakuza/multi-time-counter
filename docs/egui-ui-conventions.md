@@ -12,7 +12,6 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
 ## 2. Contents
 
 - [1. Purpose](#1-purpose)
-- [2. Contents](#2-contents)
 - [3. Tab structure](#3-tab-structure)
 - [4. TimerCard composition](#4-timercard-composition)
 - [5. Debounce (`DebounceClock`)](#5-debounce-debounceclock)

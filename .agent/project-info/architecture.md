@@ -7,6 +7,8 @@
 > crash-checkpoint scheduler and Windows packaging remain planned. Scope source of
 > truth: `brief.md`.
 
+Contents: [Module Map](#module-map-src) · [Data Flow](#data-flow) · [Boundary Rules](#boundary-rules) · [Critical Paths](#critical-paths) · [Working Notes](#working-notes-for-ai-agents)
+
 ## Module Map (src/)
 
 Crate `tempusdeck`. `src/lib.rs` exposes `app`, `domain`, `persistence` and `time`.
