@@ -19,7 +19,7 @@
 - Structure the UI in modules so vertical/horizontal layout switching (Wave 5) can
   re-render the same content in a different arrangement.
 
-### Task 2: Three-tab skeleton
+### Task 2: Three-tab skeleton [DONE]
 
 - Tabs: **Running**, **History**, **Settings** (top-level, per brief).
 - Running tab: list of non-stopped timers (running + paused). History tab: list of
