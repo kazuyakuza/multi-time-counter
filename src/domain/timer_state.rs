@@ -81,4 +81,47 @@ mod tests {
         assert_eq!(TimerState::Running.after_action(TimerAction::Resume), None);
         assert_eq!(TimerState::Paused.after_action(TimerAction::Pause), None);
     }
+
+    #[test]
+    fn exhaustive_transition_matrix_matches_expected_table() {
+        let expected_table = [
+            (
+                TimerState::Running,
+                TimerAction::Pause,
+                Some(TimerState::Paused),
+            ),
+            (TimerState::Running, TimerAction::Resume, None),
+            (
+                TimerState::Running,
+                TimerAction::Stop,
+                Some(TimerState::Stopped),
+            ),
+            (TimerState::Paused, TimerAction::Pause, None),
+            (
+                TimerState::Paused,
+                TimerAction::Resume,
+                Some(TimerState::Running),
+            ),
+            (
+                TimerState::Paused,
+                TimerAction::Stop,
+                Some(TimerState::Stopped),
+            ),
+            (TimerState::Stopped, TimerAction::Pause, None),
+            (TimerState::Stopped, TimerAction::Resume, None),
+            (TimerState::Stopped, TimerAction::Stop, None),
+        ];
+        assert_eq!(expected_table.len(), 9);
+        assert_eq!(
+            expected_table.iter().filter(|row| row.2.is_some()).count(),
+            4
+        );
+        for (state, action, expected_next) in expected_table {
+            assert_eq!(
+                state.after_action(action),
+                expected_next,
+                "{state:?} + {action:?}"
+            );
+        }
+    }
 }

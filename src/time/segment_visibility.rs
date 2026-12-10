@@ -84,4 +84,25 @@ mod tests {
             SegmentVisibility::new(true, true).unwrap()
         );
     }
+
+    #[test]
+    fn both_hidden_is_unrepresentable_for_every_flag_pair() {
+        let cases = [
+            (true, true, true),
+            (true, false, true),
+            (false, true, true),
+            (false, false, false),
+        ];
+        for (show_hours, show_seconds, expected_valid) in cases {
+            let result = SegmentVisibility::new(show_hours, show_seconds);
+            assert_eq!(
+                result.is_ok(),
+                expected_valid,
+                "hours={show_hours} seconds={show_seconds}"
+            );
+            if let Ok(visibility) = result {
+                assert!(visibility.shows_hours() || visibility.shows_seconds());
+            }
+        }
+    }
 }

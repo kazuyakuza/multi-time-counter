@@ -144,4 +144,30 @@ mod tests {
             })
         );
     }
+
+    #[test]
+    fn backdated_start_with_pause_cycle_excludes_pause() {
+        let offset = InitialOffset::from_segments(OffsetSegments {
+            hours: 0,
+            minutes: 10,
+            seconds: 0,
+        })
+        .unwrap();
+        let mut timer = started_timer(offset);
+        assert_eq!(timer.pause(at(700)), Ok(()));
+        assert_eq!(timer.resume(at(800)), Ok(()));
+        assert_eq!(timer.stop(at(1_000)), Ok(()));
+        assert_eq!(timer.started_at(), at(400));
+        assert_eq!(elapsed_seconds(&timer, at(1_000)), Ok(500));
+    }
+
+    #[test]
+    fn paused_timer_after_two_cycles_stays_frozen() {
+        let mut timer = started_timer_at(at(0), InitialOffset::zero());
+        assert_eq!(timer.pause(at(100)), Ok(()));
+        assert_eq!(timer.resume(at(150)), Ok(()));
+        assert_eq!(timer.pause(at(300)), Ok(()));
+        assert_eq!(elapsed_seconds(&timer, at(300)), Ok(250));
+        assert_eq!(elapsed_seconds(&timer, at(9_999)), Ok(250));
+    }
 }

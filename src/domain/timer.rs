@@ -165,3 +165,7 @@ fn event_kind_for(action: TimerAction) -> EventKind {
         TimerAction::Stop => EventKind::Stopped,
     }
 }
+
+#[cfg(test)]
+#[path = "timer_editability_tests.rs"]
+mod editability_tests;

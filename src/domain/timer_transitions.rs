@@ -129,4 +129,24 @@ mod tests {
         assert_eq!(timer.stop(at(3700)), Err(reject(Stopped, Stop)));
         assert_eq!(timer.hourly_rate(), HourlyRate::new(25.5).ok());
     }
+
+    #[test]
+    fn pause_resume_cycles_record_exact_event_timestamps() {
+        let request = request_with(InitialOffset::zero(), None);
+        let mut timer = Timer::start(request, at(1000)).unwrap();
+        assert_eq!(timer.pause(at(1100)), Ok(()));
+        assert_eq!(timer.resume(at(1150)), Ok(()));
+        assert_eq!(timer.pause(at(1300)), Ok(()));
+        assert_eq!(timer.resume(at(1350)), Ok(()));
+        assert_eq!(timer.stop(at(1400)), Ok(()));
+        let expected = [
+            TimerEvent::new(EventKind::Started, at(1000)),
+            TimerEvent::new(EventKind::Paused, at(1100)),
+            TimerEvent::new(EventKind::Resumed, at(1150)),
+            TimerEvent::new(EventKind::Paused, at(1300)),
+            TimerEvent::new(EventKind::Resumed, at(1350)),
+            TimerEvent::new(EventKind::Stopped, at(1400)),
+        ];
+        assert_eq!(timer.events(), expected.as_slice());
+    }
 }
