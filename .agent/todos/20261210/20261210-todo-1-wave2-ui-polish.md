@@ -35,7 +35,7 @@
   (name, start date) / tertiary (buttons) levels. Keep the default egui font
   family (no custom font files in this wave unless trivially required).
 
-### Task 3: Stable running-list order (newest first, no reordering on state change)
+### Task 3: Stable running-list order (newest first, no reordering on state change) [DONE]
 
 - The Running tab shows ONE list containing running AND paused timers, ordered
   newest first (last created at top, creation id descending).
