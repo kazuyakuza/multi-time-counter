@@ -51,7 +51,8 @@ Crate `tempusdeck`. `src/lib.rs` exposes `app`, `domain`, `persistence` and `tim
   "New timer"), read-only History
   (stopped cards) and Settings placeholder (Wave 5); `timer_card.rs` renders one
   card per stored timer with a visual hierarchy — primary live HH:MM:SS elapsed
-  readout, secondary name heading + ISO timestamp, tertiary state-valid buttons —
+   readout, secondary name heading + ISO timestamps (Started always; Stopped on
+   stopped cards), tertiary state-valid buttons —
   sized from `style.rs`, the single source of text-size/spacing constants whose
   one-shot `apply` runs once in `TempusDeckApp::new` (boot, never per frame) and
   keeps default egui fonts, colors and theme; `debounce.rs` gates clicks per
