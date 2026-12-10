@@ -25,7 +25,7 @@
 - Running tab: list of non-stopped timers (running + paused). History tab: list of
   stopped timers, read-only. Settings tab: empty placeholder (implemented Wave 5).
 
-### Task 3: Create-timer and single-timer card
+### Task 3: Create-timer and single-timer card [DONE]
 
 - "New timer" action creating a timer (persisted via the Wave 1 layer). Per the
   Wave 1 lifecycle note, creation IS the start action: a new timer goes directly
