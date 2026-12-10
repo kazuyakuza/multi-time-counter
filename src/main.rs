@@ -11,7 +11,8 @@ use std::error::Error;
 use eframe::egui;
 
 use tempusdeck::app::{
-    boot_data_dir, AppState, AppStateSources, BootError, TempusDeckApp, DATABASE_FILE_NAME,
+    boot_data_dir, content_size, AppState, AppStateSources, BootError, TempusDeckApp,
+    DATABASE_FILE_NAME,
 };
 use tempusdeck::persistence::{StorageError, TimerRepository};
 
@@ -23,7 +24,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         viewport: egui::ViewportBuilder::default()
             .with_title(APP_NAME)
             .with_resizable(true)
-            .with_inner_size([600.0, 400.0]),
+            .with_inner_size(initial_window_size(&app_state)),
         ..eframe::NativeOptions::default()
     };
     eframe::run_native(
@@ -54,4 +55,16 @@ fn boot_app_state() -> Result<AppState, BootError> {
         machine_timezone,
         database_path,
     })?)
+}
+
+/// Launch size from the preloaded state, without monitor info (the monitor
+/// is not reliably known before the window exists; the first-frame clamp in
+/// the app applies the screen cap).
+fn initial_window_size(app_state: &AppState) -> [f32; 2] {
+    let (width, height) = content_size(
+        app_state.active_timers_newest_first().len(),
+        app_state.stopped_timers().len(),
+        None,
+    );
+    [width, height]
 }

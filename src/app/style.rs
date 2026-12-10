@@ -25,6 +25,20 @@ pub const ELAPSED_TEXT_SIZE: f32 = 32.0;
 pub const CARD_SECTION_SPACING: f32 = 8.0;
 /// Gap between consecutive cards.
 pub const CARD_SPACING: f32 = 12.0;
+/// Fixed content/card width target for the launch window fit estimate.
+pub const CARD_WIDTH_TARGET: f32 = 520.0;
+/// Panel/frame horizontal allowance added to the card width target.
+pub const WINDOW_HORIZONTAL_CHROME: f32 = 40.0;
+/// Conservative per-card height estimate, including the History Stopped line.
+pub const CARD_HEIGHT_ESTIMATE: f32 = 176.0;
+/// Selector, heading/action, panel and padding vertical allowance.
+pub const WINDOW_FIXED_HEIGHT: f32 = 144.0;
+/// Empty-state list height allowance for the fit estimate.
+pub const EMPTY_LIST_HEIGHT: f32 = 48.0;
+/// Launch window width floor.
+pub const MIN_WINDOW_WIDTH: f32 = 480.0;
+/// Launch window height floor.
+pub const MIN_WINDOW_HEIGHT: f32 = 320.0;
 
 /// Applies the app-wide text sizes once per app lifetime (called from the
 /// `TempusDeckApp` constructor; never per frame). Mutates only `text_styles`

@@ -1,7 +1,8 @@
 //! egui application shell: boot wiring (`main.rs` performs the chain via the re-exported `boot_data_dir`/`DATABASE_FILE_NAME`), egui-free app state
 //! over the repositories (`app_state`), tab dispatch (`tabs`), timer cards
 //! (`timer_card`), the action debounce (`debounce`), boot errors (`boot_error`),
-//! the visual policy (`style`) and the clock and data-dir helpers.
+//! the visual policy (`style`), the window-size estimator (`window_sizing`),
+//! and the clock and data-dir helpers.
 //! Module map: `.agent/project-info/architecture.md`. Product scope:
 //! `.agent/project-info/brief.md`.
 
@@ -14,9 +15,11 @@ mod style;
 mod tabs;
 mod tempus_deck_app;
 mod timer_card;
+mod window_sizing;
 
 pub use app_state::{AppState, AppStateSources};
 pub use boot_error::BootError;
 pub use clock::now_unix;
 pub use data_dir::{boot_data_dir, DATABASE_FILE_NAME};
 pub use tempus_deck_app::TempusDeckApp;
+pub use window_sizing::content_size;

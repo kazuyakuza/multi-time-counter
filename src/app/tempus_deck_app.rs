@@ -11,6 +11,7 @@ use super::clock::now_unix;
 use super::debounce::DebounceClock;
 use super::style;
 use super::tabs::{Tab, TabAction, TabView};
+use super::window_sizing;
 use crate::persistence::TimerTransition;
 
 /// Repaint cadence while any timer runs: ~4 Hz ticking (global decision D5).
@@ -20,6 +21,7 @@ pub struct TempusDeckApp {
     app_state: AppState,
     debounce: DebounceClock,
     selected_tab: Tab,
+    size_applied: bool,
 }
 
 impl TempusDeckApp {
@@ -31,7 +33,36 @@ impl TempusDeckApp {
             app_state,
             debounce: DebounceClock::new(),
             selected_tab: Tab::Running,
+            size_applied: false,
         }
+    }
+
+    /// Launch-only one-shot guard: the fit runs exactly once, on the first
+    /// `update`, before any panel rendering. Later frames, tab switches and
+    /// actions never auto-resize, so user resizes are never fought.
+    fn apply_initial_window_size_once(&mut self, ctx: &egui::Context) {
+        if self.size_applied {
+            return;
+        }
+        self.size_applied = true;
+        self.fit_window_to_content(ctx);
+    }
+
+    /// Reusable fit-to-content resize (the Wave 5 hook): caps the content
+    /// estimate by the monitor size when known and issues exactly one
+    /// `InnerSize` command. A missing monitor size sends the uncapped
+    /// estimate once; it is never polled or retried.
+    fn fit_window_to_content(&self, ctx: &egui::Context) {
+        let monitor_size = ctx.input(|input| input.viewport().monitor_size);
+        let screen = monitor_size.map(|size| (size.x, size.y));
+        let (width, height) = window_sizing::content_size(
+            self.app_state.active_timers_newest_first().len(),
+            self.app_state.stopped_timers().len(),
+            screen,
+        );
+        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::Vec2::new(
+            width, height,
+        )));
     }
 
     /// Errors are ignored at the UI layer and the lists are reloaded
@@ -56,6 +87,7 @@ impl TempusDeckApp {
 
 impl eframe::App for TempusDeckApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.apply_initial_window_size_once(ctx);
         let mut actions = Vec::new();
         let now = now_unix();
         egui::CentralPanel::default().show(ctx, |ui| {
@@ -63,6 +95,7 @@ impl eframe::App for TempusDeckApp {
                 app_state,
                 debounce,
                 selected_tab,
+                ..
             } = self;
             let mut tab_view = TabView {
                 app_state: &*app_state,
