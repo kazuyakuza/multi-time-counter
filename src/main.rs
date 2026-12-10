@@ -1,3 +1,5 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 //! Binary entry point: configures the eframe window and boots `TempusDeckApp`
 //! from the `app` module.
 
