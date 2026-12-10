@@ -7,6 +7,8 @@
 mod app_state;
 mod clock;
 mod data_dir;
+#[allow(dead_code)]
+mod debounce;
 mod tabs;
 mod tempus_deck_app;
 
