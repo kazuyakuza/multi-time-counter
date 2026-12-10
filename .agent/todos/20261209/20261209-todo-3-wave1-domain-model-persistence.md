@@ -57,7 +57,7 @@
   visibility invariant (never both HH and SS hidden).
 - Container harness must pass (`ALL CHECKS PASSED`) before wave completion.
 
-### Task 5: Documentation & info updates
+### Task 5: Documentation & info updates [DONE]
 
 - Update `.agent/project-structure.md`, `.agent/project-info/architecture.md`
   (replace planning-draft notes for domain/persistence with the real map), and
