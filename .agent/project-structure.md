@@ -5,11 +5,12 @@
 - src/ - application source code (crate `tempusdeck`)
   - lib.rs - library root; declares `pub mod app`, `pub mod domain`, `pub mod persistence`, `pub mod time` (the binary boots from `tempusdeck::app`)
   - main.rs - binary entry point; boots the eframe window with `tempusdeck::app::TempusDeckApp` (Wave 2 app shell)
-  - app/ - egui application shell (Wave 2 Task 1: boot wiring, state; Task 2: tab skeleton; Task 3: timer cards, debounce, state operations)
+  - app/ - egui application shell (Wave 2 Task 1: boot wiring, state; Task 2: tab skeleton; Task 3: timer cards, debounce, state operations; Task 4: live ticking via repaint-on-tick)
     - mod.rs - module declarations and public re-exports (`AppState`, `AppStateSources`, `BootError`, `TempusDeckApp`, `now_unix`)
-    - tempus_deck_app.rs - `TempusDeckApp`: boot wiring (data dir, SQLite connection, machine timezone), `eframe::App` render of the selected tab and drain of deferred `TabAction`s
-    - app_state.rs - egui-free state over `TimerRepository`: timers by state, machine timezone, database path; `create_timer` (creation IS start) and `apply` (transition) operations
+    - tempus_deck_app.rs - `TempusDeckApp`: boot wiring (data dir, SQLite connection, machine timezone), `eframe::App` render of the selected tab, drain of deferred `TabAction`s, and repaint scheduling at `TICK_INTERVAL_MS` (250ms) only while timers run
+    - app_state.rs - egui-free state over `TimerRepository`: timers by state, machine timezone, database path; `create_timer` (creation IS start), `apply` (transition) and `has_running_timers` (in-memory repaint predicate)
     - app_state_tests.rs - `AppState` tests (compiled via `#[path]` from app_state.rs)
+    - app_state_ticking_tests.rs - `has_running_timers` predicate tests over empty/running/paused/stopped states (compiled via `#[path]` from app_state.rs)
     - boot_error.rs - `BootError`: boot failure types (data dir, storage, timezone) with `Display`/`Error`/`From` impls
     - tabs.rs - tab dispatch: selector row, Running tab (active cards + "New timer" button), read-only History tab (stopped cards), Settings placeholder (Wave 5); user actions are queued as `TabAction` for the shell to drain
     - timer_card.rs - `TimerCard` widget per stored timer: name, live HH:MM:SS readout, ISO start/stop timestamp, state-valid action buttons gated by `DebounceClock`; rendering only (defers actions)

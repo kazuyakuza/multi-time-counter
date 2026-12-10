@@ -83,6 +83,9 @@ impl eframe::App for TempusDeckApp {
             tab_view.show(ui);
         });
         self.drain_actions(actions);
+        // Repaint-on-tick (D5): scheduled only while at least one timer runs, at
+        // TICK_INTERVAL_MS (~4 Hz); paused/stopped/empty frames stay idle. This
+        // cadence is what makes debounce re-enable observable without user input.
         if self.app_state.has_running_timers() {
             ctx.request_repaint_after(Duration::from_millis(TICK_INTERVAL_MS));
         }
