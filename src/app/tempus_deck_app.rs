@@ -4,7 +4,8 @@
 
 use eframe::egui;
 
-use super::app_state::{AppState, AppStateSources, BootError};
+use super::app_state::{AppState, AppStateSources};
+use super::boot_error::BootError;
 use super::data_dir;
 use super::tabs::{Tab, TabView};
 use crate::persistence::{StorageError, TimerRepository};

@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use super::app_state::BootError;
+use super::boot_error::BootError;
 
 pub const DATABASE_FILE_NAME: &str = "tempusdeck.sqlite3";
 const APP_DIR_NAME: &str = "TempusDeck";

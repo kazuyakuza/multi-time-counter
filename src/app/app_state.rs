@@ -1,12 +1,11 @@
-//! egui-free application state: repositories, loaded timers and boot error type.
+//! egui-free application state: repositories, loaded timers and timer operations.
 
-use std::fmt::{Display, Formatter};
 use std::path::{Path, PathBuf};
 
-use iana_time_zone::GetTimezoneError;
-
-use crate::domain::TimerState;
-use crate::persistence::{StorageError, StoredTimer, TimerRepository};
+use crate::domain::{InitialOffset, Timer, TimerStartRequest, TimerState, UnixSeconds};
+use crate::persistence::{
+    StorageError, StoredTimer, TimerRepository, TimerTransition, TimerUpdateError,
+};
 
 pub struct AppState {
     repository: TimerRepository,
@@ -64,121 +63,34 @@ impl AppState {
     pub fn database_path(&self) -> &Path {
         &self.database_path
     }
-}
 
-#[derive(Debug)]
-pub enum BootError {
-    DataDir(std::io::Error),
-    Storage(StorageError),
-    Timezone(GetTimezoneError),
-}
-
-impl Display for BootError {
-    fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            BootError::DataDir(error) => write!(formatter, "data dir failure: {error}"),
-            BootError::Storage(error) => write!(formatter, "storage failure: {error}"),
-            BootError::Timezone(error) => write!(formatter, "timezone failure: {error}"),
-        }
+    /// Creation IS start (Wave 1 lifecycle): the timer is persisted directly in
+    /// `Running`, its start date is the creation moment (no backdating input in
+    /// Wave 2). The timezone is the machine timezone captured at boot.
+    pub fn create_timer(&mut self, now: UnixSeconds) -> Result<(), TimerUpdateError> {
+        let request = TimerStartRequest {
+            name: None,
+            comment: None,
+            timezone: self.machine_timezone.clone(),
+            hourly_rate: None,
+            initial_offset: InitialOffset::zero(),
+        };
+        let timer = Timer::start(request, now)?;
+        self.repository.save(&timer)?;
+        self.reload_from_db()?;
+        Ok(())
     }
-}
 
-impl std::error::Error for BootError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            BootError::DataDir(error) => Some(error),
-            BootError::Storage(error) => Some(error),
-            BootError::Timezone(error) => Some(error),
-        }
-    }
-}
-
-impl From<StorageError> for BootError {
-    fn from(error: StorageError) -> Self {
-        BootError::Storage(error)
-    }
-}
-
-impl From<GetTimezoneError> for BootError {
-    fn from(error: GetTimezoneError) -> Self {
-        BootError::Timezone(error)
+    /// Applies one state-valid action through the persistence layer and
+    /// reloads the lists. Errors return early WITHOUT reloading; the UI layer
+    /// reloads defensively (T3-D5).
+    pub fn apply(&mut self, transition: TimerTransition) -> Result<(), TimerUpdateError> {
+        self.repository.apply_transition(transition)?;
+        self.reload_from_db()?;
+        Ok(())
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use std::path::Path;
-
-    use rusqlite::Connection;
-
-    use super::*;
-    use crate::domain::{InitialOffset, Timer, TimerAction, TimerStartRequest, UnixSeconds};
-    use crate::persistence::TimerTransition;
-
-    fn start_request() -> TimerStartRequest {
-        TimerStartRequest {
-            name: None,
-            comment: None,
-            timezone: "Europe/Lisbon".to_string(),
-            hourly_rate: None,
-            initial_offset: InitialOffset::zero(),
-        }
-    }
-
-    fn in_memory_repository() -> TimerRepository {
-        TimerRepository::new(Connection::open_in_memory().unwrap()).unwrap()
-    }
-
-    fn sources(repository: TimerRepository) -> AppStateSources {
-        AppStateSources {
-            repository,
-            machine_timezone: "Europe/Lisbon".to_string(),
-            database_path: PathBuf::from("unused.sqlite3"),
-        }
-    }
-
-    #[test]
-    fn new_loads_running_timers_into_their_list() {
-        let mut repository = in_memory_repository();
-        let running = Timer::start(start_request(), UnixSeconds::new(1_700_000_000)).unwrap();
-        repository.save(&running).unwrap();
-        let state = AppState::new(sources(repository)).unwrap();
-        assert_eq!(state.running_timers().len(), 1);
-        assert_eq!(state.paused_timers().len(), 0);
-        assert_eq!(state.stopped_timers().len(), 0);
-    }
-
-    #[test]
-    fn paused_and_stopped_timers_land_in_their_lists() {
-        let mut repository = in_memory_repository();
-        let paused_timer = Timer::start(start_request(), UnixSeconds::new(1_700_000_000)).unwrap();
-        let paused_id = repository.save(&paused_timer).unwrap();
-        let stopped_timer = Timer::start(start_request(), UnixSeconds::new(1_700_000_100)).unwrap();
-        let stopped_id = repository.save(&stopped_timer).unwrap();
-        repository
-            .apply_transition(TimerTransition {
-                timer_id: paused_id,
-                action: TimerAction::Pause,
-                at: UnixSeconds::new(1_700_000_200),
-            })
-            .unwrap();
-        repository
-            .apply_transition(TimerTransition {
-                timer_id: stopped_id,
-                action: TimerAction::Stop,
-                at: UnixSeconds::new(1_700_000_300),
-            })
-            .unwrap();
-        let state = AppState::new(sources(repository)).unwrap();
-        assert_eq!(state.paused_timers().len(), 1);
-        assert_eq!(state.stopped_timers().len(), 1);
-        assert_eq!(state.running_timers().len(), 0);
-    }
-
-    #[test]
-    fn machine_timezone_and_database_path_are_exposed() {
-        let state = AppState::new(sources(in_memory_repository())).unwrap();
-        assert_eq!(state.machine_timezone(), "Europe/Lisbon");
-        assert_eq!(state.database_path(), Path::new("unused.sqlite3"));
-    }
-}
+#[path = "app_state_tests.rs"]
+mod tests;
