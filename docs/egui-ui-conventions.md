@@ -30,6 +30,9 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   region; put only the dynamic rows inside.
 - Wave 5 layout switching must re-render the same content in a different arrangement,
   not fork it into separate tab implementations.
+- **Real examples:** `src/app/tabs.rs` — `Tab::label` (single-sourced labels),
+  `TabView::show` + `show_selector_row` (selector outside the scroll region),
+  `render_running_tab` / `render_history_tab` (heading → optional action → `ScrollArea`).
 
 ## 4. TimerCard composition
 
@@ -41,6 +44,9 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
 - The card is a param object (`TimerCard`) per the max-args rule; do not grow its
   constructor argument list.
 - The name is display-only (`display_name()`) until the Wave 3 info window adds editing.
+- **Real examples:** `src/app/timer_card.rs` — `TimerCard::show` (frame + top-to-bottom
+  order), `render_buttons` (exact `TimerState` match), `button_label`;
+  `src/app/tabs.rs::render_cards` builds one card per stored timer.
 
 ## 5. Debounce (`DebounceClock`)
 
@@ -50,6 +56,9 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   render with `ui.add_enabled` → on click call `mark_used` / `mark_creation_used` →
   queue the action (`TabAction`). Never apply the action inline in the renderer.
 - `DebounceClock` is egui-free and uses an injected `Instant` clock for unit tests.
+- **Real examples:** `src/app/debounce.rs` (gate + its inline `#[cfg(test)]` tests);
+  the full mandatory pattern at the call sites `src/app/timer_card.rs::render_action_button`
+  (per-timer gate) and `src/app/tabs.rs::show_new_timer_button` (creation gate).
 
 ## 6. Repaint cadence rule
 
@@ -61,6 +70,9 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
 - Never add periodic repaints for paused/stopped/empty frames; those stay input-driven.
 - The paused-only stale-frame risk is tracked as Q1 in the consolidated report — do not
   add a blanket repaint to "fix" it.
+- **Real examples:** `src/app/tempus_deck_app.rs::update` (the single post-drain
+  `ctx.request_repaint_after` call site); `src/app/app_state.rs::has_running_timers`
+  (predicate, tested in `src/app/app_state_ticking_tests.rs`).
 
 ## 7. Immediate-mode data flow
 
@@ -73,6 +85,14 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   the sole `SystemTime::now()` call site.
 - Error policy: operation errors are a no-op plus a defensive `reload_from_db()` in the
   UI layer; no logging dependency in Wave 2.
+- Extending actions (Wave 3+): add the `TabAction` variant in `src/app/tabs.rs`, queue it
+  from the renderer, handle it in `src/app/tempus_deck_app.rs::drain_actions` — the
+  exhaustive `match` forces every new action to be wired.
+- **Real examples:** `src/app/app_state.rs` (egui-free state; writes only via
+  `TimerRepository`), `src/app/tempus_deck_app.rs::drain_actions` (post-render drain +
+  defensive reload), `src/app/clock.rs::now_unix` (the only `SystemTime::now()` site —
+  `src/app/debounce.rs`'s injected `Instant` clock is the sanctioned monotonic exception
+  for click gates).
 
 ## 8. Test placement
 
@@ -80,6 +100,11 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   `#[path]` split files, with in-memory SQLite like `persistence/tests/`.
 - Rendering files (`tabs.rs`, `timer_card.rs`, `tempus_deck_app.rs`) stay thin and untested.
 - Every `src/` change passes the container gate (`scripts/dev-checks.sh`) before commit.
+- **Real examples:** `#[path]` test splits `src/app/app_state_tests.rs` /
+  `src/app/app_state_ticking_tests.rs` (declared at the bottom of `src/app/app_state.rs`;
+  in-memory SQLite via `Connection::open_in_memory`); inline `#[cfg(test)] mod tests` in
+  `src/app/debounce.rs`, `src/app/clock.rs`, `src/app/data_dir.rs`. `src/app/tabs.rs`,
+  `src/app/timer_card.rs` and `src/app/tempus_deck_app.rs` carry no tests by design.
 
 ## 9. Known gaps / observations
 
