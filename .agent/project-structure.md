@@ -3,8 +3,15 @@
 # Folders in src/
 
 - src/ - application source code (crate `tempusdeck`)
-  - lib.rs - library root; declares `pub mod domain`, `pub mod persistence`, `pub mod time` (library target keeps the domain public while main.rs does not use it yet)
-  - main.rs - binary entry point; Wave 0 placeholder eframe window (`TempusDeckApp`), unchanged in Wave 1
+  - lib.rs - library root; declares `pub mod app`, `pub mod domain`, `pub mod persistence`, `pub mod time` (the binary boots from `tempusdeck::app`)
+  - main.rs - binary entry point; boots the eframe window with `tempusdeck::app::TempusDeckApp` (Wave 2 app shell)
+  - app/ - egui application shell (Wave 2 Task 1: boot wiring, state, tab stub)
+    - mod.rs - module declarations and public re-exports (`AppState`, `AppStateSources`, `BootError`, `TempusDeckApp`, `now_unix`)
+    - tempus_deck_app.rs - `TempusDeckApp`: boot wiring (data dir, SQLite connection, machine timezone) and `eframe::App` render of the selected tab
+    - app_state.rs - egui-free state over `TimerRepository`: timers by state, machine timezone, database path; `BootError`
+    - tabs.rs - tab dispatch stub (`Tab`, `TabView`); selector row and real contents arrive in Wave 2 Task 2
+    - clock.rs - sole system-clock call site; `now_unix` maps `SystemTime::now()` to `UnixSeconds`
+    - data_dir.rs - data-dir resolution (`%APPDATA%\TempusDeck`, fallback to current dir) and `DATABASE_FILE_NAME`
   - domain/ - framework-free timer model (no egui or rusqlite imports)
     - mod.rs - module declarations and public re-exports
     - timer.rs - `Timer` entity (private fields): start, from_record, accessors, rename, set_comment; declares the editability tests module
@@ -51,7 +58,7 @@
       - timer_transition_tests.rs - transition, foreign-key and cascade tests
       - settings_repository_tests.rs - settings persistence tests
       - checkpoint_repository_tests.rs - checkpoint persistence tests
-- planned (not yet present): app/ (Wave 2+, egui UI), settings/ (Wave 5)
+- planned (not yet present): settings/ (Wave 5); within app/: tab contents (Wave 2 Task 2+), info window and dialogs (Wave 3)
 
 # Other folders
 
@@ -68,7 +75,7 @@
 - LICENSE - MIT license (2026 kazuyakuza)
 - CHANGELOG.md - Keep a Changelog format; stays empty until MVP v1.0.0
 - .gitignore / .ignore / .kilocodeignore - exclusion lists (git, opencode ignore plugin, codebase indexing)
-- Cargo.toml - Rust package `tempusdeck` 0.1.0 (edition 2021; eframe, egui, rusqlite with bundled feature)
+- Cargo.toml - Rust package `tempusdeck` 0.1.0 (edition 2021; eframe, egui, iana-time-zone, rusqlite with bundled feature)
 - Cargo.lock - tracked lockfile; all harness cargo checks use --locked
 - Dockerfile - container image `rust:1.99.1-bookworm` with rustfmt, clippy, MinGW-w64 x86_64 and the x86_64-pc-windows-gnu target
 - docker-compose.yml - service `rust` (image tempusdeck-rust:latest); project bind mount and named volume tempusdeck-target for build artifacts

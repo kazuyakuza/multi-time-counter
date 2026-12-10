@@ -1,4 +1,6 @@
-//! The eframe application shell: owns the app state and renders the selected tab.
+//! The eframe application shell: `new` performs boot wiring (data dir, SQLite
+//! connection, machine timezone) and owns the app state; `update` renders the
+//! selected tab through `tabs::TabView`.
 
 use eframe::egui;
 

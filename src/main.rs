@@ -1,3 +1,6 @@
+//! Binary entry point: configures the eframe window and boots `TempusDeckApp`
+//! from the `app` module.
+
 use eframe::egui;
 
 use tempusdeck::app::TempusDeckApp;

@@ -1,4 +1,8 @@
-//! egui application shell: window app, app state, tab dispatch and boot helpers.
+//! egui application shell: boot wiring (`tempus_deck_app`), egui-free app state
+//! over the repositories (`app_state`), tab dispatch (`tabs`) and the clock and
+//! data-dir helpers.
+//! Module map: `.agent/project-info/architecture.md`. Product scope:
+//! `.agent/project-info/brief.md`.
 
 mod app_state;
 mod clock;

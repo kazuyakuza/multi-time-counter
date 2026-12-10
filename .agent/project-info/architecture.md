@@ -1,14 +1,15 @@
 # Architecture
 
-> **Status (after Wave 1):** the timer domain model and the SQLite persistence core are
-> implemented and unit-tested. The egui UI (`app/`), the settings module (`settings/`),
-> the crash-checkpoint scheduler and Windows packaging are planned and not yet implemented.
-> The source of truth for scope is `brief.md`.
+> **Status (Wave 2 in progress):** the timer domain model and the SQLite persistence core
+> are implemented and unit-tested, and the `app/` egui shell exists (boot wiring,
+> egui-free app state, tab dispatch stub). Tab contents, the settings module
+> (`settings/`), the crash-checkpoint scheduler and Windows packaging are planned and
+> not yet implemented. The source of truth for scope is `brief.md`.
 
 ## Module Map (src/)
 
-Crate `tempusdeck`. `src/lib.rs` exposes `domain`, `persistence` and `time`.
-`src/main.rs` is the binary entry point (Wave 0 placeholder window; no UI wiring yet).
+Crate `tempusdeck`. `src/lib.rs` exposes `app`, `domain`, `persistence` and `time`.
+`src/main.rs` is the binary entry point: it boots the eframe window with `TempusDeckApp`.
 
 - `domain/` (implemented) — framework-free timer model; imports only `crate::time` and std.
   - `Timer` entity with private fields: name, comment, timezone captured at start,
@@ -36,8 +37,11 @@ Crate `tempusdeck`. `src/lib.rs` exposes `domain`, `persistence` and `time`.
   - DTOs: `StoredTimer`, `TimerTransition`, `CheckpointSnapshot`.
   - Typed errors: `StorageError`, `TimerUpdateError`.
   - Tests: in-memory SQLite under `persistence/tests/`.
-- `app/` (planned, Wave 2+) — egui UI: Running / History / Settings tabs, per-timer cards,
-  info window, dialogs (exit confirm, restore prompt).
+- `app/` (in progress, Wave 2) — egui shell (Wave 2 Task 1): boot wiring in
+  `tempus_deck_app.rs`, egui-free `AppState` over the repositories, tab dispatch stub
+  in `tabs.rs` (contents arrive in Wave 2 Task 2), sole system-clock call site
+  (`clock.rs`) and data-dir resolution (`data_dir.rs`). Planned: Running / History /
+  Settings tab contents, per-timer cards, info window, dialogs (exit confirm, restore prompt).
 - `settings/` (planned, Wave 5) — the user's settings choices (segment visibility, layout
   orientation, exit behavior, hourly-rate defaults). Segment-visibility validation already
   lives in `time/`.
@@ -51,7 +55,8 @@ Crate `tempusdeck`. `src/lib.rs` exposes `domain`, `persistence` and `time`.
    recomputed from stored timestamps (app close/crash safe).
 3. Crash checkpoint: storage exists (`CheckpointRepository`). The 5-minute save schedule,
    the clean-exit removal and the startup restore prompt are planned (Wave 4).
-4. UI reads state from the domain/persistence layer each frame (immediate mode) — planned, Wave 2+.
+4. UI reads state from the app state (loaded from the repositories) each frame
+   (immediate mode) — shell wired in Wave 2 Task 1; live tab contents from Wave 2 Task 2+.
 
 ## Boundary Rules
 

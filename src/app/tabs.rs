@@ -1,10 +1,11 @@
-//! Tab dispatch stub: the selector row and real tab contents arrive in Task 2.
+//! Tab dispatch stub: the selector row and real tab contents arrive in Wave 2
+//! Task 2; layout switching reuses this content in Wave 5.
 
 use eframe::egui;
 
 use super::app_state::AppState;
 
-/// The selector row that constructs `History` and `Settings` arrives in Task 2.
+/// The selector row that constructs `History` and `Settings` arrives in Wave 2 Task 2.
 #[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
