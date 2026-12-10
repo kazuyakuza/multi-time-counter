@@ -45,7 +45,7 @@
 - Replace the current two-group (running group then paused group) rendering
   with this single stable list.
 
-### Task 4: History shows both ISO dates
+### Task 4: History shows both ISO dates [DONE]
 
 - History cards must show BOTH the started ISO date/time AND the stopped
   ISO date/time (currently only the stop date is shown).
