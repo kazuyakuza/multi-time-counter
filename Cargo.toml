@@ -6,4 +6,5 @@ edition = "2021"
 [dependencies]
 eframe = "0.31.1"
 egui = "0.31.1"
+iana-time-zone = "0.1"
 rusqlite = { version = "0.37.0", features = ["bundled"] }
