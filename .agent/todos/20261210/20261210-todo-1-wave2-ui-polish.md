@@ -63,7 +63,7 @@
 - Future note (do NOT implement now): a Wave 5 setting may let the user keep
   a manually-set window size instead of auto-fit.
 
-### Task 6: Front-end spec update + verification + docs
+### Task 6: Front-end spec update + verification + docs [DONE]
 
 - Update the Wave 2 front-end technical spec (4.1a) with these requirements
   (console-free launch, readability hierarchy, stable running order, both
