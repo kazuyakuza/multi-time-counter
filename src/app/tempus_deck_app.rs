@@ -1,0 +1,45 @@
+//! The eframe application shell: owns the app state and renders the selected tab.
+
+use eframe::egui;
+
+use super::app_state::{AppState, AppStateSources, BootError};
+use super::data_dir;
+use super::tabs::{Tab, TabView};
+use crate::persistence::{StorageError, TimerRepository};
+
+pub struct TempusDeckApp {
+    app_state: AppState,
+    selected_tab: Tab,
+}
+
+impl TempusDeckApp {
+    pub fn new(_creation_context: &eframe::CreationContext<'_>) -> Result<Self, BootError> {
+        let data_directory = data_dir::boot_data_dir()?;
+        let database_path = data_directory.join(data_dir::DATABASE_FILE_NAME);
+        let connection =
+            rusqlite::Connection::open(&database_path).map_err(StorageError::from_rusqlite)?;
+        let repository = TimerRepository::new(connection)?;
+        let machine_timezone = iana_time_zone::get_timezone()?;
+        let app_state = AppState::new(AppStateSources {
+            repository,
+            machine_timezone,
+            database_path,
+        })?;
+        Ok(Self {
+            app_state,
+            selected_tab: Tab::Running,
+        })
+    }
+}
+
+impl eframe::App for TempusDeckApp {
+    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        egui::CentralPanel::default().show(ctx, |ui| {
+            TabView {
+                app_state: &self.app_state,
+                selected: self.selected_tab,
+            }
+            .render(ui);
+        });
+    }
+}
