@@ -55,12 +55,11 @@ propagate to stderr with a non-zero exit and no window.
   "New timer"), read-only History
   (stopped cards) and Settings placeholder (Wave 5); `timer_card.rs` renders one
   card per stored timer with a visual hierarchy — primary live HH:MM:SS elapsed
-   readout, secondary name heading + ISO timestamps (Started always; Stopped on
-   stopped cards), tertiary state-valid buttons —
-   sized from `style.rs`, the single source of text-size/spacing/window-sizing
-   constants whose one-shot `apply` runs once in `TempusDeckApp::with_state` (boot,
-   never per frame) and
-   keeps default egui fonts, colors and theme; `debounce.rs` gates clicks per
+  readout, secondary name heading + ISO timestamps (Started always; Stopped on
+  stopped cards), tertiary state-valid buttons — sized from `style.rs`, the
+  single source of text-size/spacing/window-sizing constants whose one-shot
+  `apply` runs once in `TempusDeckApp::with_state` (boot, never per frame) and
+  keeps default egui fonts, colors and theme; `debounce.rs` gates clicks per
   `(timer, action)` plus an independent creation gate (Task 3); user actions
   queue as `TabAction` and the shell drains them
   post-render; while any timer runs the shell schedules its own repaint every

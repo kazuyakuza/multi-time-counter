@@ -19,6 +19,8 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
 - [7. Immediate-mode data flow](#7-immediate-mode-data-flow)
 - [8. Test placement](#8-test-placement)
 - [9. Known gaps / observations](#9-known-gaps--observations)
+- [10. Window sizing rule](#10-window-sizing-rule)
+- [11. Style policy (`style.rs`)](#11-style-policy-stylers)
 
 ## 3. Tab structure
 
@@ -30,6 +32,14 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   region; put only the dynamic rows inside.
 - Wave 5 layout switching must re-render the same content in a different arrangement,
   not fork it into separate tab implementations.
+- **Stable running-list order:** the Running tab renders ONE list = running ∪
+  paused, ordered by persisted creation id descending
+  (`AppState::active_timers_newest_first()`). No running/paused group headings or
+  separate sections. Pause/Resume changes only a card's readout and buttons,
+  never its position; the merged list is rebuilt ONLY inside
+  `AppState::reload_from_db` (boot, create, apply, defensive error reload) —
+  never per frame, never in `tabs.rs`. Stop removes the id from the active list
+  and it reappears in History (ascending id, unchanged order).
 - **Real examples:** `src/app/tabs.rs` — `Tab::label` (single-sourced labels),
   `TabView::show` + `show_selector_row` (selector outside the scroll region),
   `render_running_tab` / `render_history_tab` (heading → optional action → `ScrollArea`).
@@ -37,8 +47,19 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
 ## 4. TimerCard composition
 
 - One card component (`TimerCard`) serves all states: `Running`, `Paused`, `Stopped`.
-- Top-to-bottom order: name → live elapsed → timestamp → buttons.
-- Separate cards with `egui::Frame::group(ui.style())` plus 8 px spacing (`CARD_SPACING`).
+- Top-to-bottom order: name → live elapsed → timestamps → buttons. Running and
+  Paused cards show `Started:` only; Stopped cards show `Started:` then
+  `Stopped:` (preserving the existing `-` stop fallback).
+- Separate cards with `egui::Frame::group(ui.style())`; the inter-card gap is
+  12 px (`style::CARD_SPACING`), and the in-card section gap before the
+  timestamps and the buttons is 8 px (`style::CARD_SECTION_SPACING`) — two
+  different constants, do not conflate them.
+- **Card hierarchy (pinned by the spec revision, no inversions):** PRIMARY = the
+  live HH:MM:SS elapsed readout, 32 px monospace (`style::ELAPSED_TEXT_SIZE`);
+  SECONDARY = the timer name as strong Heading text (24 px) immediately followed
+  by `ui.separator()`, plus Body-size (18 px) ISO timestamps; TERTIARY = the
+  state-valid buttons (16 px Button text, full-word labels). Do not restyle
+  individual buttons per card.
 - Buttons are STATE-VALID only via an exact `TimerState` match — Running: Pause + Stop;
   Paused: Resume + Stop; Stopped: none. There is no Start button: creation IS start.
 - The card is a param object (`TimerCard`) per the max-args rule; do not grow its
@@ -68,7 +89,8 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   AFTER the action drain so newly created/resumed timers tick and a stopped last timer
   does not schedule a pointless frame.
 - Never add periodic repaints for paused/stopped/empty frames; those stay input-driven.
-- The paused-only stale-frame risk is tracked as Q1 in the consolidated report — do not
+- The paused-only stale-frame risk is tracked as Q1 in the consolidated report
+  (`.kilo/plans/20261210-wave2-ui-polish-consolidated-frontend-verification.md`) — do not
   add a blanket repaint to "fix" it.
 - **Real examples:** `src/app/tempus_deck_app.rs::update` (the single post-drain
   `ctx.request_repaint_after` call site); `src/app/app_state.rs::has_running_timers`
@@ -111,5 +133,54 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
 - `scripts/dev-checks.sh:45` runs clippy WITHOUT `--all-targets`, so `#[cfg(test)]` code
   is not linted. This is a known gap for a future wave — do not fix it ad hoc in a UI task.
 - The paused-only stale-frame risk (Q1) is escalated in the consolidated report's issues
-  register (`.kilo/plans/20261209-wave2-consolidated-frontend-verification.md`); any fix
+  register (`.kilo/plans/20261210-wave2-ui-polish-consolidated-frontend-verification.md`); any fix
   needs a planner-approved amendment plus a full gate rerun.
+
+## 10. Window sizing rule
+
+- The window is fit to content on EVERY launch: `main.rs` computes
+  `content_size(active, stopped, None)` before `run_native` for the initial
+  builder size, and the shell applies the monitor-capped value once on the first
+  frame. No manual size is persisted.
+- Formula ownership: `src/app/window_sizing.rs::content_size` (egui-free); all
+  constants live in `src/app/style.rs` and are frozen by spec R5.2 — changing a
+  value requires a spec amendment, never local tuning.
+- Order of operations: fit the LARGER of the Running/History lists → floor at
+  (`MIN_WINDOW_WIDTH`, `MIN_WINDOW_HEIGHT`) = (480, 320) → cap by the monitor
+  LAST (the cap wins over the floor: "never larger than the screen").
+- One-shot guard: `TempusDeckApp::size_applied` makes the first-frame fit run
+  exactly once; create/pause/resume/stop/tab switching never auto-resize, so
+  user resizes are never fought.
+- The unguarded `fit_window_to_content(&self, ctx)` helper is the Wave 5
+  vertical↔horizontal layout-switch hook (recompute the fit on switch); a future
+  Wave 5 "keep my size" setting may replace auto-fit (note only, not implemented).
+- Monitor data comes from `ctx.input(|input| input.viewport().monitor_size)`
+  (NOT `screen_rect`/`inner_rect`); the command is
+  `ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::Vec2::new(w, h)))`.
+  A `None` monitor sends the uncapped estimate once; never poll or retry.
+- **Real examples:** `src/main.rs::initial_window_size`;
+  `src/app/tempus_deck_app.rs::apply_initial_window_size_once` +
+  `fit_window_to_content`; `src/app/window_sizing.rs` +
+  `src/app/window_sizing_tests.rs`.
+
+## 11. Style policy (`style.rs`)
+
+- `src/app/style.rs` is the SINGLE source of all visual constants: text sizes
+  (Body 18, Heading 24, Button 16, Small 14, Monospace 18, Elapsed 32), spacing
+  (`CARD_SECTION_SPACING` 8, `CARD_SPACING` 12) and window-sizing metrics
+  (`CARD_WIDTH_TARGET` 520, `WINDOW_HORIZONTAL_CHROME` 40, `CARD_HEIGHT_ESTIMATE`
+  176, `WINDOW_FIXED_HEIGHT` 144, `EMPTY_LIST_HEIGHT` 48, `MIN_WINDOW_WIDTH` 480,
+  `MIN_WINDOW_HEIGHT` 320).
+- Rendering files import these constants via `super::style`; no hard-coded sizes
+  in `tabs.rs`/`timer_card.rs`/`tempus_deck_app.rs` (no magic numbers).
+- `style::apply(ctx)` mutates ONLY `style.text_styles` through `ctx.style_mut`,
+  runs ONCE per app lifetime (from the `TempusDeckApp::with_state` constructor,
+  never per frame); default egui font families, colors and theme are kept; no
+  custom font files, no theme overrides.
+- `style` is a PRIVATE module (`mod style;` in `src/app/mod.rs`); consumers use
+  `super::style` — no same-name re-export (amended spec R2.1).
+- The values are frozen by the "Wave 2 Follow-up Revision" (R2.1, R5.2) of
+  `.kilo/plans/20261209-wave2-app-shell-tabs-frontend-spec.md`; changing a value
+  requires a spec amendment.
+- **Real examples:** `src/app/style.rs` (constants + `apply`);
+  `src/app/timer_card.rs` (constant-driven hierarchy).
