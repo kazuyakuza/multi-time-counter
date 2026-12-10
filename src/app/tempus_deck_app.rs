@@ -11,6 +11,7 @@ use super::boot_error::BootError;
 use super::clock::now_unix;
 use super::data_dir;
 use super::debounce::DebounceClock;
+use super::style;
 use super::tabs::{Tab, TabAction, TabView};
 use crate::persistence::{StorageError, TimerRepository, TimerTransition};
 
@@ -24,7 +25,8 @@ pub struct TempusDeckApp {
 }
 
 impl TempusDeckApp {
-    pub fn new(_creation_context: &eframe::CreationContext<'_>) -> Result<Self, BootError> {
+    pub fn new(creation_context: &eframe::CreationContext<'_>) -> Result<Self, BootError> {
+        style::apply(&creation_context.egui_ctx);
         let data_directory = data_dir::boot_data_dir()?;
         let database_path = data_directory.join(data_dir::DATABASE_FILE_NAME);
         let connection =

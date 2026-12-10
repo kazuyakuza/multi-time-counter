@@ -2,17 +2,19 @@
 //! stop) ISO date/time, and the state-valid action buttons with debounce.
 //! Rendering only: actions are deferred through `TabAction` and applied by
 //! `TempusDeckApp`; no repository or connection access lives here. The info
-//! window (editable name/comment) arrives in Wave 3.
+//! window (editable name/comment) arrives in Wave 3. Hierarchy per card:
+//! strong heading name + separator (secondary), dominant monospaced elapsed
+//! readout (primary), Body-size ISO timestamps, tertiary debounced buttons.
 
 use eframe::egui;
 
 use super::debounce::DebounceClock;
+use super::style;
 use super::tabs::TabAction;
 use crate::domain::{elapsed_seconds, TimerAction, TimerState, UnixSeconds};
 use crate::persistence::StoredTimer;
 use crate::time::{format_hhmmss, format_iso_utc, SegmentVisibility};
 
-const CARD_SPACING: f32 = 8.0;
 const ELAPSED_ERROR_TEXT: &str = "--:--:--";
 
 /// Param-object exception to the max-args rule: everything one card needs per frame.
@@ -28,18 +30,28 @@ impl TimerCard<'_> {
         egui::Frame::group(ui.style()).show(ui, |card_ui| {
             self.render_name(card_ui);
             self.render_elapsed(card_ui);
+            card_ui.add_space(style::CARD_SECTION_SPACING);
             self.render_timestamp(card_ui);
+            card_ui.add_space(style::CARD_SECTION_SPACING);
             self.render_buttons(card_ui);
         });
-        ui.add_space(CARD_SPACING);
+        ui.add_space(style::CARD_SPACING);
     }
 
     fn render_name(&self, ui: &mut egui::Ui) {
-        ui.label(self.stored_timer.timer().display_name());
+        let name = self.stored_timer.timer().display_name();
+        ui.add(egui::Label::new(
+            egui::RichText::new(name).heading().strong(),
+        ));
+        ui.separator();
     }
 
     fn render_elapsed(&self, ui: &mut egui::Ui) {
-        ui.label(self.elapsed_text());
+        ui.label(
+            egui::RichText::new(self.elapsed_text())
+                .monospace()
+                .size(style::ELAPSED_TEXT_SIZE),
+        );
     }
 
     fn elapsed_text(&self) -> String {

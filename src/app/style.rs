@@ -1,0 +1,51 @@
+//! App-wide visual policy (D-B): all text-size and card-spacing constants plus
+//! the one-time egui text-style application. Rendering files import these
+//! constants instead of hard-coding sizes. Default egui font families and
+//! theme/colors are kept; no custom font files.
+
+use eframe::egui;
+
+/// ISO timestamps, empty states and ordinary labels.
+pub const BODY_TEXT_SIZE: f32 = 18.0;
+/// Tab headings and strong timer names.
+pub const HEADING_TEXT_SIZE: f32 = 24.0;
+/// Tertiary action and tab buttons.
+pub const BUTTON_TEXT_SIZE: f32 = 16.0;
+/// egui small-text consumers.
+pub const SMALL_TEXT_SIZE: f32 = 14.0;
+/// App-wide built-in monospace text style.
+pub const MONOSPACE_TEXT_SIZE: f32 = 18.0;
+/// Per-card dominant elapsed readout override (32 px, monospaced).
+pub const ELAPSED_TEXT_SIZE: f32 = 32.0;
+/// Gap inside a card between its sections.
+pub const CARD_SECTION_SPACING: f32 = 8.0;
+/// Gap between consecutive cards.
+pub const CARD_SPACING: f32 = 12.0;
+
+/// Applies the app-wide text sizes once per app lifetime (called from the
+/// `TempusDeckApp` constructor; never per frame). Mutates only `text_styles`
+/// through the existing style — default families, colors and theme are kept.
+pub fn apply(ctx: &egui::Context) {
+    ctx.style_mut(|style| {
+        style.text_styles.insert(
+            egui::TextStyle::Body,
+            egui::FontId::proportional(BODY_TEXT_SIZE),
+        );
+        style.text_styles.insert(
+            egui::TextStyle::Heading,
+            egui::FontId::proportional(HEADING_TEXT_SIZE),
+        );
+        style.text_styles.insert(
+            egui::TextStyle::Button,
+            egui::FontId::proportional(BUTTON_TEXT_SIZE),
+        );
+        style.text_styles.insert(
+            egui::TextStyle::Small,
+            egui::FontId::proportional(SMALL_TEXT_SIZE),
+        );
+        style.text_styles.insert(
+            egui::TextStyle::Monospace,
+            egui::FontId::monospace(MONOSPACE_TEXT_SIZE),
+        );
+    });
+}

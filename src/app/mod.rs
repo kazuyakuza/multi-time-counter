@@ -1,7 +1,7 @@
 //! egui application shell: boot wiring (`tempus_deck_app`), egui-free app state
 //! over the repositories (`app_state`), tab dispatch (`tabs`), timer cards
-//! (`timer_card`), the action debounce (`debounce`), boot errors (`boot_error`)
-//! and the clock and data-dir helpers.
+//! (`timer_card`), the action debounce (`debounce`), boot errors (`boot_error`),
+//! the visual policy (`style`) and the clock and data-dir helpers.
 //! Module map: `.agent/project-info/architecture.md`. Product scope:
 //! `.agent/project-info/brief.md`.
 
@@ -10,6 +10,7 @@ mod boot_error;
 mod clock;
 mod data_dir;
 mod debounce;
+mod style;
 mod tabs;
 mod tempus_deck_app;
 mod timer_card;
