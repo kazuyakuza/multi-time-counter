@@ -15,7 +15,7 @@
     - tabs.rs - tab dispatch: selector row, Running tab (active cards + "New timer" button), read-only History tab (stopped cards), Settings placeholder (Wave 5); user actions are queued as `TabAction` for the shell to drain
     - timer_card.rs - `TimerCard` widget per stored timer: name, live HH:MM:SS readout, ISO start/stop timestamp, state-valid action buttons gated by `DebounceClock`; rendering only (defers actions)
     - debounce.rs - `DebounceClock`: click gates keyed per (timer id, action) plus an independent creation gate (`BUTTON_DEBOUNCE_MS` = 300ms)
-    - clock.rs - sole system-clock call site; `now_unix` maps `SystemTime::now()` to `UnixSeconds`
+    - clock.rs - sole Unix wall-clock call site; `now_unix` maps `SystemTime::now()` to `UnixSeconds` (click gates use `debounce.rs`'s `Instant`, injectable in tests)
     - data_dir.rs - data-dir resolution (`%APPDATA%\TempusDeck`, fallback to current dir) and `DATABASE_FILE_NAME`
   - domain/ - framework-free timer model (no egui or rusqlite imports)
     - mod.rs - module declarations and public re-exports
@@ -63,7 +63,8 @@
       - timer_transition_tests.rs - transition, foreign-key and cascade tests
       - settings_repository_tests.rs - settings persistence tests
       - checkpoint_repository_tests.rs - checkpoint persistence tests
-- planned (not yet present): settings/ (Wave 5); within app/: layout switching (Wave 5), info window and dialogs (Wave 3)
+- planned (not yet present): settings/ (Wave 5); within app/: info window (Wave 3),
+  exit-confirm and restore dialogs (Wave 4), layout switching (Wave 5)
 
 # Other folders
 

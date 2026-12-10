@@ -51,10 +51,10 @@ Crate `tempusdeck`. `src/lib.rs` exposes `app`, `domain`, `persistence` and `tim
   gate (Task 3); user actions queue as `TabAction` and the shell drains them
   post-render; while any timer runs the shell schedules its own repaint every
   `TICK_INTERVAL_MS` (250ms) and stays idle otherwise, so readouts tick and the
-  debounce re-enable becomes observable (Task 4); sole system-clock call site
-  (`clock.rs`) and data-dir resolution
-  (`data_dir.rs`). Planned: layout switching (Wave 5), info window, dialogs
-  (exit confirm, restore prompt).
+  debounce re-enable becomes observable (Task 4); sole Unix wall-clock call site
+  (`clock.rs`; click gates use `debounce.rs`'s `Instant`, injectable in tests) and
+  data-dir resolution (`data_dir.rs`). Planned: info window (Wave 3), dialogs — exit
+  confirm and crash restore prompt (Wave 4), layout switching (Wave 5).
 - `settings/` (planned, Wave 5) — the user's settings choices (segment visibility, layout
   orientation, exit behavior, hourly-rate defaults). Segment-visibility validation already
   lives in `time/`.
