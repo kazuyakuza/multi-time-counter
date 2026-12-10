@@ -16,7 +16,7 @@
 
 ## Tasks
 
-### Task 1: No console window on Windows
+### Task 1: No console window on Windows [DONE]
 
 - Running `tempusdeck.exe` on Windows opens a console/cmd window alongside the
   GUI. Prevent it (Windows subsystem fix in the binary entry point, e.g.
