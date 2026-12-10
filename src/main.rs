@@ -2,20 +2,19 @@ use eframe::egui;
 
 use tempusdeck::app::TempusDeckApp;
 
+const APP_NAME: &str = "TempusDeck";
+
 fn main() -> eframe::Result {
     let native_options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("TempusDeck")
+            .with_title(APP_NAME)
             .with_resizable(true)
             .with_inner_size([600.0, 400.0]),
         ..eframe::NativeOptions::default()
     };
     eframe::run_native(
-        "TempusDeck",
+        APP_NAME,
         native_options,
-        Box::new(|creation_context| {
-            let application = TempusDeckApp::new(creation_context)?;
-            Ok(Box::new(application))
-        }),
+        Box::new(|creation_context| Ok(Box::new(TempusDeckApp::new(creation_context)?))),
     )
 }
