@@ -43,17 +43,13 @@ impl TabView<'_> {
     }
 
     fn show_selector_row(&mut self, ui: &mut egui::Ui) {
+        let mut selection = *self.selected;
         ui.horizontal(|selector| {
             for tab in [Tab::Running, Tab::History, Tab::Settings] {
-                let is_selected = tab == *self.selected;
-                if selector
-                    .selectable_label(is_selected, tab.label())
-                    .clicked()
-                {
-                    *self.selected = tab;
-                }
+                selector.selectable_value(&mut selection, tab, tab.label());
             }
         });
+        *self.selected = selection;
     }
 
     fn render_running_tab(&self, ui: &mut egui::Ui) {
