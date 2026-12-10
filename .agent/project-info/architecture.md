@@ -65,11 +65,11 @@ propagate to stderr with a non-zero exit and no window.
   post-render; while any timer runs the shell schedules its own repaint every
   `TICK_INTERVAL_MS` (250ms) and stays idle otherwise, so readouts tick and the
   debounce re-enable becomes observable (Task 4); sole Unix wall-clock call site
-   (`clock.rs`; click gates use `debounce.rs`'s `Instant`, injectable in tests) and
-   data-dir resolution (`data_dir.rs`); `window_sizing.rs` (egui-free) estimates the
-   launch window size from the timer-list content (constants in `style.rs`), and the
-   shell applies a one-shot first-frame fit. Planned: info window (Wave 3), dialogs —
-   exit confirm and crash restore prompt (Wave 4), layout switching (Wave 5).
+  (`clock.rs`; click gates use `debounce.rs`'s `Instant`, injectable in tests) and
+  data-dir resolution (`data_dir.rs`); `window_sizing.rs` (egui-free) estimates the
+  launch window size from the timer-list content (constants in `style.rs`), and the
+  shell applies a one-shot first-frame fit. Planned: info window (Wave 3), dialogs —
+  exit confirm and crash restore prompt (Wave 4), layout switching (Wave 5).
 - `settings/` (planned, Wave 5) — the user's settings choices (segment visibility, layout
   orientation, exit behavior, hourly-rate defaults). Segment-visibility validation already
   lives in `time/`.
