@@ -2,9 +2,10 @@
 
 > **Status (Wave 2 in progress):** the timer domain model and the SQLite persistence core
 > are implemented and unit-tested, and the `app/` egui shell exists (boot wiring,
-> egui-free app state, three-tab skeleton: Running / History / Settings). Timer cards,
-> the settings module (`settings/`), the crash-checkpoint scheduler and Windows packaging
-> are planned and not yet implemented. The source of truth for scope is `brief.md`.
+> egui-free app state, tabs rendering live timer cards with state-valid debounced
+> actions: Running / History / Settings). The settings module (`settings/`), the
+> crash-checkpoint scheduler and Windows packaging are planned and not yet
+> implemented. The source of truth for scope is `brief.md`.
 
 ## Module Map (src/)
 
@@ -38,12 +39,16 @@ Crate `tempusdeck`. `src/lib.rs` exposes `app`, `domain`, `persistence` and `tim
   - Typed errors: `StorageError`, `TimerUpdateError`.
   - Tests: in-memory SQLite under `persistence/tests/`.
 - `app/` (in progress, Wave 2) — egui shell: boot wiring in `tempus_deck_app.rs`,
-  egui-free `AppState` over the repositories (Task 1), three-tab skeleton in `tabs.rs`
-  — selector row plus Running (running+paused), read-only History (stopped) and
-  Settings placeholder contents; rows provisional until timer cards (Task 3); sole
-  system-clock call site (`clock.rs`) and data-dir resolution (`data_dir.rs`).
-  Planned: timer cards, layout switching (Wave 5), info window, dialogs (exit confirm,
-  restore prompt).
+  egui-free `AppState` over the repositories with `create_timer` (creation IS start)
+  and `apply` (transition) operations (Tasks 1 and 3), tab dispatch in `tabs.rs`
+  — selector row plus Running (active cards + "New timer"), read-only History
+  (stopped cards) and Settings placeholder (Wave 5); `timer_card.rs` renders one
+  card per stored timer (name, live HH:MM:SS, ISO timestamp, state-valid buttons)
+  and `debounce.rs` gates clicks per `(timer, action)` plus an independent creation
+  gate (Task 3); user actions queue as `TabAction` and the shell drains them
+  post-render; sole system-clock call site (`clock.rs`) and data-dir resolution
+  (`data_dir.rs`). Planned: layout switching (Wave 5), info window, dialogs
+  (exit confirm, restore prompt).
 - `settings/` (planned, Wave 5) — the user's settings choices (segment visibility, layout
   orientation, exit behavior, hourly-rate defaults). Segment-visibility validation already
   lives in `time/`.
@@ -59,7 +64,8 @@ Crate `tempusdeck`. `src/lib.rs` exposes `app`, `domain`, `persistence` and `tim
    the clean-exit removal and the startup restore prompt are planned (Wave 4).
 4. UI reads state from the app state (loaded from the repositories) each frame
    (immediate mode) — shell wired in Wave 2 Task 1; tab skeleton renders live lists
-   from Task 2; timer cards in Task 3.
+   from Task 2; live timer cards with debounced state-valid buttons from Task 3
+   (button clicks queue `TabAction`s drained by the shell after rendering).
 
 ## Boundary Rules
 

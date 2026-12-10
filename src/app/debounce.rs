@@ -1,5 +1,6 @@
-//! Per-action debounce gate for timer buttons and timer creation: an accepted
-//! click disables its button for `BUTTON_DEBOUNCE_MS` wall-clock milliseconds.
+//! Per-action debounce gate: an accepted click disables its button for
+//! `BUTTON_DEBOUNCE_MS` wall-clock milliseconds. Button gates are keyed per
+//! `(timer id, action)`; the creation button has its own independent gate.
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};

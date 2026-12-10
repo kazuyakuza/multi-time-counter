@@ -1,7 +1,8 @@
 //! One timer card: display name, live HH:MM:SS elapsed readout, start (or
 //! stop) ISO date/time, and the state-valid action buttons with debounce.
 //! Rendering only: actions are deferred through `TabAction` and applied by
-//! `TempusDeckApp`; no repository or connection access lives here.
+//! `TempusDeckApp`; no repository or connection access lives here. The info
+//! window (editable name/comment) arrives in Wave 3.
 
 use eframe::egui;
 

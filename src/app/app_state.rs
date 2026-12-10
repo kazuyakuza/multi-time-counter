@@ -1,4 +1,7 @@
-//! egui-free application state: repositories, loaded timers and timer operations.
+//! egui-free application state: timers loaded by state plus the two operations
+//! the UI may invoke — `create_timer` (creation IS start) and `apply` (state
+//! transition). All persistence goes through `TimerRepository`; the UI layer
+//! never writes to the database directly.
 
 use std::path::{Path, PathBuf};
 
@@ -65,8 +68,9 @@ impl AppState {
     }
 
     /// Creation IS start (Wave 1 lifecycle): the timer is persisted directly in
-    /// `Running`, its start date is the creation moment (no backdating input in
-    /// Wave 2). The timezone is the machine timezone captured at boot.
+    /// `Running`, its start date is the creation moment. Backdating input is a
+    /// Wave 3 item and the rate UI comes later, so both stay unset here. The
+    /// timezone is the machine timezone captured at boot.
     pub fn create_timer(&mut self, now: UnixSeconds) -> Result<(), TimerUpdateError> {
         let request = TimerStartRequest {
             name: None,

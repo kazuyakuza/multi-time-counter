@@ -5,18 +5,22 @@
 - src/ - application source code (crate `tempusdeck`)
   - lib.rs - library root; declares `pub mod app`, `pub mod domain`, `pub mod persistence`, `pub mod time` (the binary boots from `tempusdeck::app`)
   - main.rs - binary entry point; boots the eframe window with `tempusdeck::app::TempusDeckApp` (Wave 2 app shell)
-  - app/ - egui application shell (Wave 2 Task 1: boot wiring, state; Task 2: tab skeleton)
+  - app/ - egui application shell (Wave 2 Task 1: boot wiring, state; Task 2: tab skeleton; Task 3: timer cards, debounce, state operations)
     - mod.rs - module declarations and public re-exports (`AppState`, `AppStateSources`, `BootError`, `TempusDeckApp`, `now_unix`)
-    - tempus_deck_app.rs - `TempusDeckApp`: boot wiring (data dir, SQLite connection, machine timezone) and `eframe::App` render of the selected tab
-    - app_state.rs - egui-free state over `TimerRepository`: timers by state, machine timezone, database path; `BootError`
-    - tabs.rs - three-tab skeleton: selector row plus Running (running+paused), read-only History (stopped) and Settings placeholder contents; rows provisional until timer cards (Wave 2 Task 3)
+    - tempus_deck_app.rs - `TempusDeckApp`: boot wiring (data dir, SQLite connection, machine timezone), `eframe::App` render of the selected tab and drain of deferred `TabAction`s
+    - app_state.rs - egui-free state over `TimerRepository`: timers by state, machine timezone, database path; `create_timer` (creation IS start) and `apply` (transition) operations
+    - app_state_tests.rs - `AppState` tests (compiled via `#[path]` from app_state.rs)
+    - boot_error.rs - `BootError`: boot failure types (data dir, storage, timezone) with `Display`/`Error`/`From` impls
+    - tabs.rs - tab dispatch: selector row, Running tab (active cards + "New timer" button), read-only History tab (stopped cards), Settings placeholder (Wave 5); user actions are queued as `TabAction` for the shell to drain
+    - timer_card.rs - `TimerCard` widget per stored timer: name, live HH:MM:SS readout, ISO start/stop timestamp, state-valid action buttons gated by `DebounceClock`; rendering only (defers actions)
+    - debounce.rs - `DebounceClock`: click gates keyed per (timer id, action) plus an independent creation gate (`BUTTON_DEBOUNCE_MS` = 300ms)
     - clock.rs - sole system-clock call site; `now_unix` maps `SystemTime::now()` to `UnixSeconds`
     - data_dir.rs - data-dir resolution (`%APPDATA%\TempusDeck`, fallback to current dir) and `DATABASE_FILE_NAME`
   - domain/ - framework-free timer model (no egui or rusqlite imports)
     - mod.rs - module declarations and public re-exports
     - timer.rs - `Timer` entity (private fields): start, from_record, accessors, rename, set_comment; declares the editability tests module
     - timer_transitions.rs - `pause`, `resume`, `stop` methods on `Timer` and their transition tests
-    - timer_state.rs - `TimerState` and `TimerAction`; allowed transition table (`after_action`)
+    - timer_state.rs - `TimerState` and `TimerAction` (`Hash` on the latter for debounce keys); allowed transition table (`after_action`)
     - timer_event.rs - `EventKind` and `TimerEvent` (kind + UnixSeconds timestamp)
     - timer_start_request.rs - `TimerStartRequest` input for creating a timer
     - timer_record.rs - `TimerRecord` rehydration input and validation (ordering, stop time vs state, event replay vs state); includes timer_record_tests.rs
@@ -58,7 +62,7 @@
       - timer_transition_tests.rs - transition, foreign-key and cascade tests
       - settings_repository_tests.rs - settings persistence tests
       - checkpoint_repository_tests.rs - checkpoint persistence tests
-- planned (not yet present): settings/ (Wave 5); within app/: timer cards (Wave 2 Task 3+), layout switching (Wave 5), info window and dialogs (Wave 3)
+- planned (not yet present): settings/ (Wave 5); within app/: layout switching (Wave 5), info window and dialogs (Wave 3)
 
 # Other folders
 
