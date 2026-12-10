@@ -70,3 +70,13 @@ Crate `tempusdeck`. `src/lib.rs` exposes `domain`, `persistence` and `time`.
 - Crash/close recovery (checkpoint + recompute) — storage in Wave 1; scheduling in Wave 4.
 - Settings invariants (segments never both hidden; rate immutability) — segment rule
   implemented in Wave 1; settings UI in Wave 5.
+
+## Working Notes for AI Agents
+
+- Tests live beside the code: inline `#[cfg(test)] mod tests` at the bottom of most files, the
+  `#[path]` files `src/domain/timer_*_tests.rs`, and in-memory SQLite tests under
+  `src/persistence/tests/` (`timer_round_trip_tests.rs` is the end-to-end usage example).
+- New items keep the Boundary Rules above: declare `mod` + `pub use` in the owning `mod.rs`,
+  put validation in `domain/`/`time/` and SQL text only in `persistence/`.
+- Gate: any `src/` change must pass the container harness `scripts/dev-checks.sh` (fmt-check,
+  check, test, clippy). The host has no Cargo — see `docs/build.md`.
