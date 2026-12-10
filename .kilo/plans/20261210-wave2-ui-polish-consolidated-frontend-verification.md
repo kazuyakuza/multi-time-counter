@@ -18,15 +18,15 @@ File:line references were re-checked against `src/` at the reviewed HEAD before 
 | ID | Item | Final verdict | Consolidated evidence | Manual check |
 |---|---|---|---|---|
 | V18 | Gate | MET | `ALL CHECKS PASSED`, exit 0, 157/0 tests at HEAD, log `logs/checks/dev-checks-20261210T211436Z.log` (`157 passed; 0 failed` at line 450; `ALL CHECKS PASSED` at line 468) | — |
-| V20 | Release/debug launch | MET (static) + operator-pending | `src/main.rs:1` exact D-A attribute; sole `windows_subsystem` occurrence under `src/`; objdump-cited `Subsystem 00000002 (Windows GUI)` release / `00000003 (Windows CUI)` debug (task-1 report) | Group A1 |
-| V21 | App-wide style | MET (static) | Constants `src/app/style.rs:15-43`; `apply` `:48-70` via `ctx.style_mut`/`text_styles`; sole call `src/app/tempus_deck_app.rs:31` inside `with_state`; private `mod style;` at `src/app/mod.rs:14` — **amended R2.1 satisfied; the original public-exposure wording is superseded by the 2026-12-10 revision (FE-T2-01 closed by spec amendment, no code change)** | Group B1 |
-| V22 | Name separation | MET (static) + operator-pending | `src/app/timer_card.rs:43-49` — `Label` with `.heading().strong()` + immediate `ui.separator()`; shared renderer for Running/Paused/Stopped via `src/app/tabs.rs:95-105,114` | Group B1 |
-| V23 | Dominant elapsed | MET (static) + operator-pending | `src/app/timer_card.rs:51-57` — `.monospace().size(style::ELAPSED_TEXT_SIZE)` (32, `src/app/style.rs:25`); fallback `--:--:--` `:20,59-64`; repaint/drain unchanged `src/app/tempus_deck_app.rs:71-85,113-115` | Groups B1/B3 |
-| V24 | Hierarchy, spacing, buttons | MET (static) + operator-pending | Plain-`ui.label` Body timestamps `src/app/timer_card.rs:66-76`; section gaps 8 px `:35,37` (`style.rs:27`); inter-card 12 px `:40` (`style.rs:29`); buttons 16 px below all text sizes; state-valid sets `:78-90`; debounce `allow`→`mark_used`→queue `:92-100`, 300 ms in `src/app/debounce.rs:11,13` | Group B2 |
-| V25 | Single newest-first list | MET (source/unit) + operator-pending | Merge+`sort_by_key(Reverse(id))` only in `reload_from_db` `src/app/app_state.rs:48-57`; accessor `:72-74`; one ungrouped `render_cards` call `src/app/tabs.rs:87-93`; empty text `No active timers.` `:89`; ordering tests `src/app/app_state_ordering_tests.rs:30-41,99-103` | Group C (newest-first incl. close/reopen) |
-| V26 | Pause/resume positional stability | MET (source/unit) + operator-pending | Ordering tests assert identical id sequence after Pause and Resume (`src/app/app_state_ordering_tests.rs:73-86`); sort key = persisted id only; renderer performs no reorder | Group C (explicit never-moves-a-card check) |
-| V27 | Stop membership | MET (source/unit) + operator-pending | Stop test `src/app/app_state_ordering_tests.rs:88-97` — active `[C,A]`, paused emptied, stopped count 1; membership rebuilt only from repository state | Group C (keep Q1 observation separate) |
-| V28 | History both dates | MET (static) + operator-pending | `src/app/timer_card.rs:66-76` — `Started:` unconditional; `Stopped:` only in the `TimerState::Stopped` branch with `-` fallback `:73`; Body style; no buttons `:78-90` | Group B2 |
+| V20 | Release/debug launch | MET (static) + operator-pending | `src/main.rs:1` exact D-A attribute; sole `windows_subsystem` occurrence under `src/`; objdump-cited `Subsystem 00000002 (Windows GUI)` release / `00000003 (Windows CUI)` debug (task-1 report) | Group B1 |
+| V21 | App-wide style | MET (static) | Constants `src/app/style.rs:15-43`; `apply` `:48-70` via `ctx.style_mut`/`text_styles`; sole call `src/app/tempus_deck_app.rs:31` inside `with_state`; private `mod style;` at `src/app/mod.rs:14` — **amended R2.1 satisfied; the original public-exposure wording is superseded by the 2026-12-10 revision (FE-T2-01 closed by spec amendment, no code change)** | Group B2 |
+| V22 | Name separation | MET (static) + operator-pending | `src/app/timer_card.rs:43-49` — `Label` with `.heading().strong()` + immediate `ui.separator()`; shared renderer for Running/Paused/Stopped via `src/app/tabs.rs:95-105,114` | Group B3 |
+| V23 | Dominant elapsed | MET (static) + operator-pending | `src/app/timer_card.rs:51-57` — `.monospace().size(style::ELAPSED_TEXT_SIZE)` (32, `src/app/style.rs:25`); fallback `--:--:--` `:20,59-64`; repaint/drain unchanged `src/app/tempus_deck_app.rs:71-85,113-115` | Groups B3/B4 |
+| V24 | Hierarchy, spacing, buttons | MET (static) + operator-pending | Plain-`ui.label` Body timestamps `src/app/timer_card.rs:66-76`; section gaps 8 px `:35,37` (`style.rs:27`); inter-card 12 px `:40` (`style.rs:29`); buttons 16 px below all text sizes; state-valid sets `:78-90`; debounce `allow`→`mark_used`→queue `:92-100`, 300 ms in `src/app/debounce.rs:11,13` | Groups B3/B4 |
+| V25 | Single newest-first list | MET (source/unit) + operator-pending | Merge+`sort_by_key(Reverse(id))` only in `reload_from_db` `src/app/app_state.rs:48-57`; accessor `:72-74`; one ungrouped `render_cards` call `src/app/tabs.rs:87-93`; empty text `No active timers.` `:89`; ordering tests `src/app/app_state_ordering_tests.rs:30-41,99-103` | Group D1 (newest-first incl. close/reopen) |
+| V26 | Pause/resume positional stability | MET (source/unit) + operator-pending | Ordering tests assert identical id sequence after Pause and Resume (`src/app/app_state_ordering_tests.rs:73-86`); sort key = persisted id only; renderer performs no reorder | Group D2 (explicit never-moves-a-card check) |
+| V27 | Stop membership | MET (source/unit) + operator-pending | Stop test `src/app/app_state_ordering_tests.rs:88-97` — active `[C,A]`, paused emptied, stopped count 1; membership rebuilt only from repository state | Group D3 (keep Q1 observation separate) |
+| V28 | History both dates | MET (static) + operator-pending | `src/app/timer_card.rs:66-76` — `Started:` unconditional; `Stopped:` only in the `TimerState::Stopped` branch with `-` fallback `:73`; Body style; no buttons `:78-90` | Group B3 |
 | V29 | Preloaded boot + initial builder | MET (static) | `src/main.rs:21-30` boot before NativeOptions/run_native; chain `:46-58`; `Result<(), Box<dyn Error>>` `:21`; sole `with_state` constructor `src/app/tempus_deck_app.rs:30-38` (no booting `new`); builder uses `initial_window_size(&app_state)` `src/main.rs:23-29,63-70`; exports `src/app/mod.rs:20-25` | — |
 | V30 | Minimum sizing | MET (unit) | Floors `src/app/window_sizing.rs:25-28`; nonzero branch avoids `(count - 1)` underflow `:33-39`; tests `(0,0,None)==(560,320)` and one-card floor `src/app/window_sizing_tests.rs:3-16` | — |
 | V31 | Larger-tab estimate, stable width | MET (unit) | `max(timer_count, stopped_count)` `src/app/window_sizing.rs:22`; `(1,3,None)==(560,696)` and width independence `src/app/window_sizing_tests.rs:18-30` | — |
@@ -124,6 +124,25 @@ README check (Task 6, check-only): the Step 2.2 re-check confirmed both stale no
 3. **Relaunch refit (V34):** manually resize, close, reopen with unchanged data — fit runs again; manual size is NOT retained; empty/small data opens at the floor.
 4. **No in-session auto-resize (V34):** create, pause, resume, stop, switch tabs — the window never auto-resizes within a session.
 5. **Regression pass (V35):** selector/headings/New timer stay visible and outside the scrolling list; empty texts exact (`No active timers.` / `No stopped timers.` / Settings placeholder); ticking and actions behave as before; no out-of-scope UI (no info window, no settings controls, no rate labels).
+
+**Group D — stable Running-list checks (V25–V27; FE-T6-01 correction, 4.5b):**
+
+1. **D1 / V25 — newest-first, incl. relaunch:** create at least three timers;
+   confirm ONE ungrouped Running list with the last-created card at the top
+   (creation id descending, no running/paused group headings); close the app and
+   reopen it — the same newest-first order must come back from the database
+   (persists across relaunch). Ticking during this check is already covered by
+   A1 — do not re-verify it here.
+2. **D2 / V26 — pause/resume positional stability:** with at least three cards
+   in mixed Running/Paused states, Pause a middle card, then Resume it. Confirm
+   ONLY its readout (freeze/advance) and buttons change — neither the card
+   itself nor any other card moves position. (A2 checks that pausing freezes
+   the readout; D2 checks that the POSITION never changes — both are required.)
+3. **D3 / V27 — stop membership and survivor order:** Stop a middle card;
+   after the next rendered frame it must leave the Running list, appear in
+   History, and every surviving active card must keep its previous order. Record
+   any delayed disappearance in a paused-only session separately under Q1/A5 —
+   do not patch repaint semantics.
 
 ## 8. Final disposition
 
