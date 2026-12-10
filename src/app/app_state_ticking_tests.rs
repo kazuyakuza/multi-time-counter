@@ -7,16 +7,6 @@ use super::*;
 use crate::domain::TimerAction;
 use crate::persistence::TimerTransition;
 
-fn start_request() -> TimerStartRequest {
-    TimerStartRequest {
-        name: None,
-        comment: None,
-        timezone: "Europe/Lisbon".to_string(),
-        hourly_rate: None,
-        initial_offset: InitialOffset::zero(),
-    }
-}
-
 fn in_memory_repository() -> TimerRepository {
     TimerRepository::new(Connection::open_in_memory().unwrap()).unwrap()
 }
