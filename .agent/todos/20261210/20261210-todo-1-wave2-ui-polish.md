@@ -50,7 +50,7 @@
 - History cards must show BOTH the started ISO date/time AND the stopped
   ISO date/time (currently only the stop date is shown).
 
-### Task 5: Window starts sized to fit the timer list
+### Task 5: Window starts sized to fit the timer list [DONE]
 
 - The app window must open sized to fit the timer list content (width and
   height), with max height capped by the screen resolution (never larger than
