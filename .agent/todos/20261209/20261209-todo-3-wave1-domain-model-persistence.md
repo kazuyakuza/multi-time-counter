@@ -34,7 +34,7 @@
   validated segment-visibility type, not just an if).
 - ISO date/time formatting/parsing helpers for storage and display.
 
-### Task 3: SQLite persistence layer (`src/persistence/`)
+### Task 3: SQLite persistence layer (`src/persistence/`) [DONE]
 
 - `rusqlite` with the `bundled` feature; database file located in a
   platform-appropriate local data dir (no cloud, no sync).
