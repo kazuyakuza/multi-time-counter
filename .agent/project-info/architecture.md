@@ -43,8 +43,12 @@ Crate `tempusdeck`. `src/lib.rs` exposes `app`, `domain`, `persistence` and `tim
 - `app/` (implemented, Wave 2) — egui shell: boot wiring in `tempus_deck_app.rs`,
   egui-free `AppState` over the repositories with `create_timer` (creation IS start)
   and `apply` (transition) operations plus the in-memory `has_running_timers`
-  predicate (Tasks 1, 3 and 4), tab dispatch in `tabs.rs`
-  — selector row plus Running (active cards + "New timer"), read-only History
+  predicate (Tasks 1, 3 and 4); the state keeps a merged
+  `active_timers_newest_first` view (running ∪ paused, creation id descending)
+  rebuilt only in `reload_from_db`, so pause/resume never moves a card; tab
+  dispatch in `tabs.rs`
+  — selector row plus Running (single merged active list rendered newest first +
+  "New timer"), read-only History
   (stopped cards) and Settings placeholder (Wave 5); `timer_card.rs` renders one
   card per stored timer with a visual hierarchy — primary live HH:MM:SS elapsed
   readout, secondary name heading + ISO timestamp, tertiary state-valid buttons —
