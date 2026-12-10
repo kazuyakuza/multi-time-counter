@@ -2,9 +2,9 @@
 
 > **Status (Wave 2 in progress):** the timer domain model and the SQLite persistence core
 > are implemented and unit-tested, and the `app/` egui shell exists (boot wiring,
-> egui-free app state, tab dispatch stub). Tab contents, the settings module
-> (`settings/`), the crash-checkpoint scheduler and Windows packaging are planned and
-> not yet implemented. The source of truth for scope is `brief.md`.
+> egui-free app state, three-tab skeleton: Running / History / Settings). Timer cards,
+> the settings module (`settings/`), the crash-checkpoint scheduler and Windows packaging
+> are planned and not yet implemented. The source of truth for scope is `brief.md`.
 
 ## Module Map (src/)
 
@@ -37,11 +37,13 @@ Crate `tempusdeck`. `src/lib.rs` exposes `app`, `domain`, `persistence` and `tim
   - DTOs: `StoredTimer`, `TimerTransition`, `CheckpointSnapshot`.
   - Typed errors: `StorageError`, `TimerUpdateError`.
   - Tests: in-memory SQLite under `persistence/tests/`.
-- `app/` (in progress, Wave 2) — egui shell (Wave 2 Task 1): boot wiring in
-  `tempus_deck_app.rs`, egui-free `AppState` over the repositories, tab dispatch stub
-  in `tabs.rs` (contents arrive in Wave 2 Task 2), sole system-clock call site
-  (`clock.rs`) and data-dir resolution (`data_dir.rs`). Planned: Running / History /
-  Settings tab contents, per-timer cards, info window, dialogs (exit confirm, restore prompt).
+- `app/` (in progress, Wave 2) — egui shell: boot wiring in `tempus_deck_app.rs`,
+  egui-free `AppState` over the repositories (Task 1), three-tab skeleton in `tabs.rs`
+  — selector row plus Running (running+paused), read-only History (stopped) and
+  Settings placeholder contents; rows provisional until timer cards (Task 3); sole
+  system-clock call site (`clock.rs`) and data-dir resolution (`data_dir.rs`).
+  Planned: timer cards, layout switching (Wave 5), info window, dialogs (exit confirm,
+  restore prompt).
 - `settings/` (planned, Wave 5) — the user's settings choices (segment visibility, layout
   orientation, exit behavior, hourly-rate defaults). Segment-visibility validation already
   lives in `time/`.
@@ -56,7 +58,8 @@ Crate `tempusdeck`. `src/lib.rs` exposes `app`, `domain`, `persistence` and `tim
 3. Crash checkpoint: storage exists (`CheckpointRepository`). The 5-minute save schedule,
    the clean-exit removal and the startup restore prompt are planned (Wave 4).
 4. UI reads state from the app state (loaded from the repositories) each frame
-   (immediate mode) — shell wired in Wave 2 Task 1; live tab contents from Wave 2 Task 2+.
+   (immediate mode) — shell wired in Wave 2 Task 1; tab skeleton renders live lists
+   from Task 2; timer cards in Task 3.
 
 ## Boundary Rules
 

@@ -1,6 +1,8 @@
 //! Tab dispatch: top-level selector row (Running | History | Settings) and the
-//! three tab contents. Row rendering is provisional — Task 3 replaces it with
-//! timer cards (`timer_card.rs`); layout switching reuses this content in Wave 5.
+//! three tab contents — Running lists running+paused timers, History is a
+//! read-only list of stopped timers, Settings is a Wave 5 placeholder. Row
+//! rendering is provisional — Task 3 replaces it with timer cards
+//! (`timer_card.rs`); layout switching reuses this content in Wave 5.
 
 use eframe::egui;
 
