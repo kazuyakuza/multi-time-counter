@@ -38,7 +38,7 @@
     - timer_update_error.rs - `TimerUpdateError` for rejected timer updates
     - timer_repository.rs - `TimerRepository`: save, load_by_id, list_by_state, apply_transition
     - timer_reader.rs - reads timer rows and rehydrates them into domain timers
-    - timer_transition.rs - `TimerTransition` request (action + timestamp)
+    - timer_transition.rs - `TimerTransition` request (timer id + action + timestamp)
     - event_insert.rs - internal carrier for one event row insert
     - stored_timer.rs - `StoredTimer` (row id + Timer)
     - settings_repository.rs - `SettingsRepository`: key/value get and set

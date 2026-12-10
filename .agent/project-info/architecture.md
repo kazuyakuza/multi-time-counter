@@ -57,8 +57,9 @@ Crate `tempusdeck`. `src/lib.rs` exposes `domain`, `persistence` and `time`.
 
 - The domain layer must not depend on egui or rusqlite types (testable in isolation).
 - Domain `Timer` fields stay private; state changes only through its transition methods.
-- Persistence exchanges domain values through `TimerRecord` (in) and `StoredTimer` (out);
-  SQL text encoding lives only in `persistence/`.
+- Persistence writes a domain `Timer` (`TimerRepository::save`, `apply_transition`) and reads
+  timers back by rehydrating a `TimerRecord` (`timer_reader.rs` → `Timer::from_record`), returning
+  `StoredTimer`; SQL text encoding lives only in `persistence/`.
 - UI never mutates the database directly — always through the persistence interface.
 - Timezone: captured per timer at start; running timers keep their initial timezone
   even if the machine's timezone changes.
