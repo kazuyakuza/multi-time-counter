@@ -1,6 +1,10 @@
-//! App-wide visual policy (D-B): all text-size and card-spacing constants plus
-//! the one-time egui text-style application. Rendering files import these
-//! constants instead of hard-coding sizes. Default egui font families and
+//! App-wide visual policy (D-B): single source of all text-size and
+//! card-spacing constants plus the one-shot app-wide egui text-style
+//! application (`apply`, run once at boot). Rendering files import these
+//! constants instead of hard-coding sizes; the values are pinned by the
+//! "Wave 2 Follow-up Revision — UI Polish & Fixes" section of the frontend
+//! spec 20261209-wave2-app-shell-tabs-frontend-spec.md and the conventions
+//! live in docs/egui-ui-conventions.md. Default egui font families and
 //! theme/colors are kept; no custom font files.
 
 use eframe::egui;

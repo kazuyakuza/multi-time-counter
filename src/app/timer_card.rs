@@ -3,8 +3,9 @@
 //! Rendering only: actions are deferred through `TabAction` and applied by
 //! `TempusDeckApp`; no repository or connection access lives here. The info
 //! window (editable name/comment) arrives in Wave 3. Hierarchy per card:
-//! strong heading name + separator (secondary), dominant monospaced elapsed
-//! readout (primary), Body-size ISO timestamps, tertiary debounced buttons.
+//! dominant monospaced elapsed readout (primary); name heading + separator
+//! and Body-size ISO timestamps (secondary); tertiary debounced buttons.
+//! Sizes and spacing come from the `style` module.
 
 use eframe::egui;
 

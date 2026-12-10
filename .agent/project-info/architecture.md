@@ -46,9 +46,13 @@ Crate `tempusdeck`. `src/lib.rs` exposes `app`, `domain`, `persistence` and `tim
   predicate (Tasks 1, 3 and 4), tab dispatch in `tabs.rs`
   — selector row plus Running (active cards + "New timer"), read-only History
   (stopped cards) and Settings placeholder (Wave 5); `timer_card.rs` renders one
-  card per stored timer (name, live HH:MM:SS, ISO timestamp, state-valid buttons)
-  and `debounce.rs` gates clicks per `(timer, action)` plus an independent creation
-  gate (Task 3); user actions queue as `TabAction` and the shell drains them
+  card per stored timer with a visual hierarchy — primary live HH:MM:SS elapsed
+  readout, secondary name heading + ISO timestamp, tertiary state-valid buttons —
+  sized from `style.rs`, the single source of text-size/spacing constants whose
+  one-shot `apply` runs once in `TempusDeckApp::new` (boot, never per frame) and
+  keeps default egui fonts, colors and theme; `debounce.rs` gates clicks per
+  `(timer, action)` plus an independent creation gate (Task 3); user actions
+  queue as `TabAction` and the shell drains them
   post-render; while any timer runs the shell schedules its own repaint every
   `TICK_INTERVAL_MS` (250ms) and stays idle otherwise, so readouts tick and the
   debounce re-enable becomes observable (Task 4); sole Unix wall-clock call site
@@ -106,6 +110,9 @@ Crate `tempusdeck`. `src/lib.rs` exposes `app`, `domain`, `persistence` and `tim
 - Debounce rule: `DebounceClock` gates every click — keyed per (timer id, action) plus an
   independent creation gate, 300 ms window; pattern: check `allow` → render enabled/disabled
   → on click `mark_used` then queue the action.
+- Style rule: all text sizes and card spacing are `app/style.rs` constants — no hard-coded
+  sizes in rendering files; `style::apply` mutates only `text_styles` once per app lifetime;
+  card hierarchy: primary elapsed readout, secondary name/dates, tertiary buttons.
 - No per-frame DB reads: repositories are queried only at boot and on `reload_from_db()`
   after state changes or error recovery; frames read in-memory lists only.
 - Clock discipline: one `now_unix()` display read per frame plus one per drained action;
