@@ -1,5 +1,6 @@
-//! One timer card: display name, live HH:MM:SS elapsed readout, start (or
-//! stop) ISO date/time, and the state-valid action buttons with debounce.
+//! One timer card: display name, live HH:MM:SS elapsed readout, start ISO
+//! date/time (plus, for stopped timers, the stop ISO date/time beneath it),
+//! and the state-valid action buttons with debounce.
 //! Rendering only: actions are deferred through `TabAction` and applied by
 //! `TempusDeckApp`; no repository or connection access lives here. The info
 //! window (editable name/comment) arrives in Wave 3. Hierarchy per card:
@@ -64,17 +65,13 @@ impl TimerCard<'_> {
 
     fn render_timestamp(&self, ui: &mut egui::Ui) {
         let timer = self.stored_timer.timer();
-        match timer.state() {
-            TimerState::Stopped => {
-                let stop_text = timer
-                    .stopped_at()
-                    .map(format_iso_utc)
-                    .unwrap_or_else(|| "-".to_string());
-                ui.label(format!("Stopped: {stop_text}"));
-            }
-            _ => {
-                ui.label(format!("Started: {}", format_iso_utc(timer.started_at())));
-            }
+        ui.label(format!("Started: {}", format_iso_utc(timer.started_at())));
+        if let TimerState::Stopped = timer.state() {
+            let stop_text = timer
+                .stopped_at()
+                .map(format_iso_utc)
+                .unwrap_or_else(|| "-".to_string());
+            ui.label(format!("Stopped: {stop_text}"));
         }
     }
 
