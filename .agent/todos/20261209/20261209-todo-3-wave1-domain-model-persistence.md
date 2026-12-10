@@ -48,7 +48,7 @@
 - Unit tests for storage round-trips (in-memory SQLite) run inside the container
   harness.
 
-### Task 4: Domain unit tests
+### Task 4: Domain unit tests [DONE]
 
 - Tests covering: state transition legality (each allowed and each forbidden
   transition), multiple pause/resume cycles recorded, elapsed-time computation

@@ -113,7 +113,10 @@ mod tests {
         ];
         assert_eq!(expected_table.len(), 9);
         assert_eq!(
-            expected_table.iter().filter(|row| row.2.is_some()).count(),
+            expected_table
+                .iter()
+                .filter(|(_, _, e)| e.is_some())
+                .count(),
             4
         );
         for (state, action, expected_next) in expected_table {

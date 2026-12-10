@@ -75,6 +75,15 @@ mod tests {
         started_timer_at(at(1_000), offset)
     }
 
+    fn ten_minutes_offset() -> InitialOffset {
+        InitialOffset::from_segments(OffsetSegments {
+            hours: 0,
+            minutes: 10,
+            seconds: 0,
+        })
+        .unwrap()
+    }
+
     #[test]
     fn running_timer_counts_to_now() {
         let timer = started_timer(InitialOffset::zero());
@@ -111,13 +120,7 @@ mod tests {
 
     #[test]
     fn backdated_start_includes_the_offset() {
-        let offset = InitialOffset::from_segments(OffsetSegments {
-            hours: 0,
-            minutes: 10,
-            seconds: 0,
-        })
-        .unwrap();
-        let mut timer = started_timer(offset);
+        let mut timer = started_timer(ten_minutes_offset());
         assert_eq!(timer.started_at(), at(400));
         assert_eq!(timer.stop(at(1_000)), Ok(()));
         assert_eq!(elapsed_seconds(&timer, at(1_000)), Ok(600));
@@ -147,13 +150,7 @@ mod tests {
 
     #[test]
     fn backdated_start_with_pause_cycle_excludes_pause() {
-        let offset = InitialOffset::from_segments(OffsetSegments {
-            hours: 0,
-            minutes: 10,
-            seconds: 0,
-        })
-        .unwrap();
-        let mut timer = started_timer(offset);
+        let mut timer = started_timer(ten_minutes_offset());
         assert_eq!(timer.pause(at(700)), Ok(()));
         assert_eq!(timer.resume(at(800)), Ok(()));
         assert_eq!(timer.stop(at(1_000)), Ok(()));

@@ -16,6 +16,13 @@ fn started_timer_at(now_seconds: i64) -> Timer {
     Timer::start(request, at(now_seconds)).unwrap()
 }
 
+fn stopped_reject(action: TimerAction) -> DomainError {
+    DomainError::InvalidTransition {
+        from: TimerState::Stopped,
+        action,
+    }
+}
+
 #[test]
 fn name_and_comment_are_editable_while_running() {
     let mut timer = started_timer_at(1000);
@@ -68,25 +75,13 @@ fn stop_freezes_events_stop_time_rate_and_timezone() {
     let before = timer.clone();
     assert_eq!(
         timer.pause(at(1600)),
-        Err(DomainError::InvalidTransition {
-            from: TimerState::Stopped,
-            action: TimerAction::Pause
-        })
+        Err(stopped_reject(TimerAction::Pause))
     );
     assert_eq!(
         timer.resume(at(1600)),
-        Err(DomainError::InvalidTransition {
-            from: TimerState::Stopped,
-            action: TimerAction::Resume
-        })
+        Err(stopped_reject(TimerAction::Resume))
     );
-    assert_eq!(
-        timer.stop(at(1600)),
-        Err(DomainError::InvalidTransition {
-            from: TimerState::Stopped,
-            action: TimerAction::Stop
-        })
-    );
+    assert_eq!(timer.stop(at(1600)), Err(stopped_reject(TimerAction::Stop)));
     timer.rename(Some("Changed".to_string()));
     timer.set_comment(Some("changed".to_string()));
     assert_eq!(timer.events(), before.events());
