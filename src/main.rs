@@ -1,7 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 //! Binary entry point: configures the eframe window and boots `TempusDeckApp`
-//! from the `app` module.
+//! from the `app` module. Release builds are GUI-only on Windows (no console
+//! window); debug builds keep the console.
 
 use eframe::egui;
 
