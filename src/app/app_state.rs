@@ -67,6 +67,12 @@ impl AppState {
         &self.database_path
     }
 
+    /// `true` while at least one loaded timer is in `Running` state; drives the
+    /// shell's repaint-on-tick decision (T4-D1: in-memory read, never a DB query).
+    pub(crate) fn has_running_timers(&self) -> bool {
+        !self.running_timers.is_empty()
+    }
+
     /// Creation IS start (Wave 1 lifecycle): the timer is persisted directly in
     /// `Running`, its start date is the creation moment. Backdating input is a
     /// Wave 3 item and the rate UI comes later, so both stay unset here. The
@@ -98,3 +104,7 @@ impl AppState {
 #[cfg(test)]
 #[path = "app_state_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "app_state_ticking_tests.rs"]
+mod ticking_tests;

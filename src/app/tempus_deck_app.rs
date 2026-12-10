@@ -1,6 +1,8 @@
 //! The eframe application shell: `new` performs boot wiring (data dir, SQLite
-//! connection, machine timezone) and owns the app state; `update` renders the
-//! selected tab through `tabs::TabView` and drains deferred user actions.
+//! connection, machine timezone) and owns the app state; `update` renders tabs,
+//! drains deferred actions, and schedules repaint-on-tick while timers run (D5).
+
+use std::time::Duration;
 
 use eframe::egui;
 
@@ -11,6 +13,9 @@ use super::data_dir;
 use super::debounce::DebounceClock;
 use super::tabs::{Tab, TabAction, TabView};
 use crate::persistence::{StorageError, TimerRepository, TimerTransition};
+
+/// Repaint cadence while any timer runs: ~4 Hz ticking (global decision D5).
+const TICK_INTERVAL_MS: u64 = 250;
 
 pub struct TempusDeckApp {
     app_state: AppState,
@@ -78,5 +83,8 @@ impl eframe::App for TempusDeckApp {
             tab_view.show(ui);
         });
         self.drain_actions(actions);
+        if self.app_state.has_running_timers() {
+            ctx.request_repaint_after(Duration::from_millis(TICK_INTERVAL_MS));
+        }
     }
 }
