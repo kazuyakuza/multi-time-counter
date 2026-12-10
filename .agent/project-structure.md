@@ -2,7 +2,56 @@
 
 # Folders in src/
 
-(no folders yet; `src/` holds only `main.rs`, the Wave 0 placeholder eframe window)
+- src/ - application source code (crate `tempusdeck`)
+  - lib.rs - library root; declares `pub mod domain`, `pub mod persistence`, `pub mod time` (library target keeps the domain public while main.rs does not use it yet)
+  - main.rs - binary entry point; Wave 0 placeholder eframe window (`TempusDeckApp`), unchanged in Wave 1
+  - domain/ - framework-free timer model (no egui or rusqlite imports)
+    - mod.rs - module declarations and public re-exports
+    - timer.rs - `Timer` entity (private fields): start, from_record, accessors, rename, set_comment; declares the editability tests module
+    - timer_transitions.rs - `pause`, `resume`, `stop` methods on `Timer` and their transition tests
+    - timer_state.rs - `TimerState` and `TimerAction`; allowed transition table (`after_action`)
+    - timer_event.rs - `EventKind` and `TimerEvent` (kind + UnixSeconds timestamp)
+    - timer_start_request.rs - `TimerStartRequest` input for creating a timer
+    - timer_record.rs - `TimerRecord` rehydration input and validation (ordering, stop time vs state, event replay vs state); includes timer_record_tests.rs
+    - timer_record_tests.rs - tests for `TimerRecord` validation (compiled via `#[path]` from timer_record.rs)
+    - timer_editability_tests.rs - tests for name/comment editability and stop freezing (compiled via `#[path]` from timer.rs)
+    - initial_offset.rs - `InitialOffset` (HH/MM/SS backdating offset) with `OffsetSegment` and `OffsetSegments`
+    - hourly_rate.rs - `HourlyRate` validated value
+    - unix_seconds.rs - `UnixSeconds` timestamp value type
+    - elapsed.rs - `elapsed_seconds(timer, now)`: elapsed time from stored timestamps minus paused spans
+    - domain_error.rs - `DomainError` typed errors
+  - time/ - pure time helpers
+    - mod.rs - module declarations and public re-exports
+    - time_units.rs - `SECONDS_PER_MINUTE`, `SECONDS_PER_HOUR`, `SECONDS_PER_DAY`
+    - time_error.rs - `TimeError` typed errors (includes `BothSegmentsHidden`)
+    - segment_visibility.rs - `SegmentVisibility`: validated HH/SS visibility; both hidden is rejected
+    - hhmmss.rs - `format_hhmmss` renders seconds as HH:MM:SS using a SegmentVisibility
+    - civil_date.rs - calendar date arithmetic (leap years, day counts) used by the ISO helpers
+    - iso_date_time.rs - `format_iso_utc` and `parse_iso_utc` for fixed-width ISO UTC text
+    - iso_fields.rs - field-level validation for ISO text (layout, separators, digit ranges)
+  - persistence/ - SQLite persistence via rusqlite (bundled)
+    - mod.rs - module declarations and public re-exports
+    - schema.rs - `apply_schema` (versioned by PRAGMA user_version, `SCHEMA_VERSION` = 1), `enable_foreign_keys`; the only place with DDL
+    - statements.rs - named SQL statements for all DML and queries
+    - storage_codes.rs - encode/decode of state, event kind and timestamps stored as SQL text
+    - storage_error.rs - `StorageError` typed storage errors
+    - timer_update_error.rs - `TimerUpdateError` for rejected timer updates
+    - timer_repository.rs - `TimerRepository`: save, load_by_id, list_by_state, apply_transition
+    - timer_reader.rs - reads timer rows and rehydrates them into domain timers
+    - timer_transition.rs - `TimerTransition` request (action + timestamp)
+    - event_insert.rs - internal carrier for one event row insert
+    - stored_timer.rs - `StoredTimer` (row id + Timer)
+    - settings_repository.rs - `SettingsRepository`: key/value get and set
+    - checkpoint_repository.rs - `CheckpointRepository`: single-row save, load, clear
+    - checkpoint_snapshot.rs - `CheckpointSnapshot` DTO for the single-row checkpoint
+    - tests/ - in-memory SQLite tests (compiled only with cfg(test))
+      - mod.rs - test module declarations
+      - fixtures.rs - shared test helpers (timestamps, requests, open repository)
+      - timer_round_trip_tests.rs - full timer state round trips
+      - timer_transition_tests.rs - transition, foreign-key and cascade tests
+      - settings_repository_tests.rs - settings persistence tests
+      - checkpoint_repository_tests.rs - checkpoint persistence tests
+- planned (not yet present): app/ (Wave 2+, egui UI), settings/ (Wave 5)
 
 # Other folders
 

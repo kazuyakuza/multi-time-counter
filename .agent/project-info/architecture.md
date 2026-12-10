@@ -1,43 +1,72 @@
 # Architecture
 
-> **Status: planning-stage draft.** No implementation exists yet. This file will be
-> updated after Wave 0/1 land with the real module map. The source of truth for scope
-> is `brief.md`.
+> **Status (after Wave 1):** the timer domain model and the SQLite persistence core are
+> implemented and unit-tested. The egui UI (`app/`), the settings module (`settings/`),
+> the crash-checkpoint scheduler and Windows packaging are planned and not yet implemented.
+> The source of truth for scope is `brief.md`.
 
-## Planned Module Map (src/)
+## Module Map (src/)
 
-- `main.rs` — app entry; boots the egui native window and the persistence layer.
-- `domain/` (planned) — timer model and pure business logic, framework-free:
-  - Timer entity: name, comment, start/stop timestamps, timezone, hourly rate
-    (optional), pause/resume event list, state machine (running → paused → stopped;
-    only valid transitions allowed).
-  - Elapsed-time computation from persisted timestamps (not accumulated counters).
-  - Backdating: an initial-time offset shifts the stored start date back.
-- `persistence/` (planned) — SQLite via `rusqlite`: timers, events, settings,
-  crash-checkpoint. All timestamps are persisted at state changes.
-- `app/` (planned) — egui UI: main window with Running / History / Settings tabs,
-  per-timer cards, info window, dialogs (exit confirm, restore prompt).
-- `settings/` (planned) — time-segment visibility (HH/SS never both hidden),
-  layout orientation, exit behavior, hourly rate mode defaults.
+Crate `tempusdeck`. `src/lib.rs` exposes `domain`, `persistence` and `time`.
+`src/main.rs` is the binary entry point (Wave 0 placeholder window; no UI wiring yet).
+
+- `domain/` (implemented) — framework-free timer model; imports only `crate::time` and std.
+  - `Timer` entity with private fields: name, comment, timezone captured at start,
+    optional `HourlyRate`, created/started/stopped times (`UnixSeconds`), ordered
+    `TimerEvent` list, `TimerState`.
+  - State machine (`TimerState`, `TimerAction`): running → paused | stopped;
+    paused → running | stopped; stopped is final. Invalid transitions return
+    `DomainError::InvalidTransition`.
+  - Creation: `Timer::start` creates the timer directly in `running`. Backdating via
+    `InitialOffset` (HH/MM/SS) moves the started time back.
+  - Elapsed time: `elapsed_seconds` computed from stored timestamps minus paused spans.
+  - Rehydration: `TimerRecord` → `Timer::from_record` validates stored data.
+  - Typed errors: `DomainError`.
+- `time/` (implemented) — pure helpers, no timer state.
+  - `format_hhmmss` renders seconds as HH:MM:SS. `SegmentVisibility` controls the
+    optional HH and SS segments; "both hidden" is unrepresentable (`TimeError::BothSegmentsHidden`).
+  - `format_iso_utc` / `parse_iso_utc` convert `UnixSeconds` to and from fixed-width ISO
+    UTC text used for storage and display (std only, no date library).
+- `persistence/` (implemented) — SQLite via `rusqlite` (bundled).
+  - `schema.rs`: versioned schema (`SCHEMA_VERSION` = 1) with tables `timers`,
+    `timer_events`, `settings`, `checkpoint`; foreign keys enabled per connection.
+  - `statements.rs` holds all DML/query SQL; `storage_codes.rs` encodes/decodes stored values.
+  - Repositories: `TimerRepository` (save, load, list by state, timestamped transitions),
+    `SettingsRepository` (key/value), `CheckpointRepository` (single-row snapshot).
+  - DTOs: `StoredTimer`, `TimerTransition`, `CheckpointSnapshot`.
+  - Typed errors: `StorageError`, `TimerUpdateError`.
+  - Tests: in-memory SQLite under `persistence/tests/`.
+- `app/` (planned, Wave 2+) — egui UI: Running / History / Settings tabs, per-timer cards,
+  info window, dialogs (exit confirm, restore prompt).
+- `settings/` (planned, Wave 5) — the user's settings choices (segment visibility, layout
+  orientation, exit behavior, hourly-rate defaults). Segment-visibility validation already
+  lives in `time/`.
 
 ## Data Flow
 
-1. User action (button) → domain command → state transition + event row.
+1. User action (button) → domain method (`pause`, `resume`, `stop`) → state transition
+   and new event in memory → `TimerRepository::apply_transition` writes the change and
+   its event row in one step.
 2. Timestamps are written to SQLite at every state change; elapsed time is always
    recomputed from stored timestamps (app close/crash safe).
-3. Crash checkpoint: saved every 5 minutes, removed on clean exit; on startup a
-   checkpoint older than 5 minutes triggers the restore prompt.
-4. UI reads state from the domain/persistence layer each frame (immediate mode).
+3. Crash checkpoint: storage exists (`CheckpointRepository`). The 5-minute save schedule,
+   the clean-exit removal and the startup restore prompt are planned (Wave 4).
+4. UI reads state from the domain/persistence layer each frame (immediate mode) — planned, Wave 2+.
 
 ## Boundary Rules
 
 - The domain layer must not depend on egui or rusqlite types (testable in isolation).
+- Domain `Timer` fields stay private; state changes only through its transition methods.
+- Persistence exchanges domain values through `TimerRecord` (in) and `StoredTimer` (out);
+  SQL text encoding lives only in `persistence/`.
 - UI never mutates the database directly — always through the persistence interface.
 - Timezone: captured per timer at start; running timers keep their initial timezone
   even if the machine's timezone changes.
 
 ## Critical Paths
 
-- Timer lifecycle correctness (state machine + event recording) — Wave 1/3.
-- Crash/close recovery (checkpoint + recompute) — Wave 4.
-- Settings invariants (segments never both hidden; rate immutability) — Wave 5.
+- Timer lifecycle correctness (state machine + event recording) — implemented in Wave 1;
+  exercised by Wave 3 UI.
+- Crash/close recovery (checkpoint + recompute) — storage in Wave 1; scheduling in Wave 4.
+- Settings invariants (segments never both hidden; rate immutability) — segment rule
+  implemented in Wave 1; settings UI in Wave 5.
