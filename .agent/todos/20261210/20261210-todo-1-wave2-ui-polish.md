@@ -23,7 +23,7 @@
   `windows_subsystem = "windows"` attribute in `main.rs` — console must stay
   available in debug/test builds where useful; decide and encode one policy).
 
-### Task 2: Readability & visual hierarchy overhaul
+### Task 2: Readability & visual hierarchy overhaul [DONE]
 
 - Font is too thin and small, hard to see — make the UI font larger and more
   readable app-wide (egui `TextStyle` sizing).
