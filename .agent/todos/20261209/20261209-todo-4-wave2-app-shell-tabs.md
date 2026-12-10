@@ -42,7 +42,7 @@
 - Running timers update their elapsed readout continuously (egui repaint on
   tick); paused timers show their frozen value.
 
-### Task 5: Front-end spec + verification + docs
+### Task 5: Front-end spec + verification + docs [DONE]
 
 - Produce the front-end technical spec (4.1a) before implementing the UI tasks,
   and the front-end verification report (4.5a) after implementation.
