@@ -98,13 +98,7 @@ fn active_list_drops_a_stopped_timer() {
 
 #[test]
 fn newly_created_timer_appears_first() {
-    let mut state = AppState::new(sources(in_memory_repository())).unwrap();
-    state.create_timer(UnixSeconds::new(1_700_000_000)).unwrap();
-    state.create_timer(UnixSeconds::new(1_700_000_010)).unwrap();
-    let a_id = state.running_timers()[0].id();
-    let b_id = state.running_timers()[1].id();
-    state.create_timer(UnixSeconds::new(1_700_000_020)).unwrap();
-    let c_id = state.running_timers()[2].id();
+    let (state, a_id, b_id, c_id) = three_timer_state();
     assert_eq!(active_ids(&state), vec![c_id, b_id, a_id]);
 }
 
