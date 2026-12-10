@@ -10,7 +10,6 @@ use super::clock::now_unix;
 use super::data_dir;
 use super::debounce::DebounceClock;
 use super::tabs::{Tab, TabAction, TabView};
-use crate::domain::TimerAction;
 use crate::persistence::{StorageError, TimerRepository, TimerTransition};
 
 pub struct TempusDeckApp {
@@ -41,29 +40,19 @@ impl TempusDeckApp {
 
     /// Errors are ignored at the UI layer and the lists are reloaded
     /// defensively (T3-D5: no-op + reload; no logging dependency in Wave 2).
-    fn create_timer(&mut self) {
-        let now = now_unix();
-        if self.app_state.create_timer(now).is_err() {
-            let _ = self.app_state.reload_from_db();
-        }
-    }
-
-    fn apply_action(&mut self, timer_id: i64, action: TimerAction) {
-        let transition = TimerTransition {
-            timer_id,
-            action,
-            at: now_unix(),
-        };
-        if self.app_state.apply(transition).is_err() {
-            let _ = self.app_state.reload_from_db();
-        }
-    }
-
+    /// `now` is read per action at drain time (T3-D12).
     fn drain_actions(&mut self, actions: Vec<TabAction>) {
         for tab_action in actions {
-            match tab_action {
-                TabAction::CreateTimer => self.create_timer(),
-                TabAction::Apply { timer_id, action } => self.apply_action(timer_id, action),
+            let outcome = match tab_action {
+                TabAction::CreateTimer => self.app_state.create_timer(now_unix()),
+                TabAction::Apply { timer_id, action } => self.app_state.apply(TimerTransition {
+                    timer_id,
+                    action,
+                    at: now_unix(),
+                }),
+            };
+            if outcome.is_err() {
+                let _ = self.app_state.reload_from_db();
             }
         }
     }

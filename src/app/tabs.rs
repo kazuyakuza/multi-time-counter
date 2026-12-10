@@ -10,6 +10,7 @@ use super::app_state::AppState;
 use super::debounce::DebounceClock;
 use super::timer_card::TimerCard;
 use crate::domain::{TimerAction, UnixSeconds};
+use crate::persistence::StoredTimer;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
@@ -45,7 +46,7 @@ pub struct TabView<'a> {
     pub actions: &'a mut Vec<TabAction>,
 }
 
-impl TabView<'_> {
+impl<'a> TabView<'a> {
     pub fn show(&mut self, ui: &mut egui::Ui) {
         self.show_selector_row(ui);
         ui.separator();
@@ -88,16 +89,12 @@ impl TabView<'_> {
             scroll_ui.label("No active timers.");
             return;
         }
-        for stored_timer in self.app_state.running_timers() {
-            let mut card = TimerCard {
-                stored_timer,
-                now: self.now,
-                debounce: &mut *self.debounce,
-                actions: &mut *self.actions,
-            };
-            card.show(scroll_ui);
-        }
-        for stored_timer in self.app_state.paused_timers() {
+        self.render_cards(scroll_ui, self.app_state.running_timers());
+        self.render_cards(scroll_ui, self.app_state.paused_timers());
+    }
+
+    fn render_cards(&mut self, scroll_ui: &mut egui::Ui, stored_timers: &'a [StoredTimer]) {
+        for stored_timer in stored_timers {
             let mut card = TimerCard {
                 stored_timer,
                 now: self.now,
@@ -119,15 +116,7 @@ impl TabView<'_> {
                 scroll_ui.label("No stopped timers.");
                 return;
             }
-            for stored_timer in self.app_state.stopped_timers() {
-                let mut card = TimerCard {
-                    stored_timer,
-                    now: self.now,
-                    debounce: &mut *self.debounce,
-                    actions: &mut *self.actions,
-                };
-                card.show(scroll_ui);
-            }
+            self.render_cards(scroll_ui, self.app_state.stopped_timers());
         });
     }
 
