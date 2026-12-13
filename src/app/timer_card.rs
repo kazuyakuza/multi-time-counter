@@ -5,8 +5,10 @@
 //! button is a details/editing entry point, not a lifecycle transition, and
 //! is allowed in History (V57/V62).
 //! Rendering only: actions are deferred through `TabAction` and applied by
-//! `TempusDeckApp`; no repository or connection access lives here. The info
-//! window (editable name/comment) arrives in Wave 3. Hierarchy per card:
+//! `TempusDeckApp`; no repository or connection access lives here. Name and
+//! comment editing lives only in the per-timer info window (`info_window`),
+//! never inline on the card row; History rows stay readonly otherwise.
+//! Hierarchy per card:
 //! dominant monospaced elapsed readout (primary); name heading + separator
 //! and Body-size ISO timestamps (secondary); tertiary debounced buttons.
 //! Sizes and spacing come from the `style` module.
