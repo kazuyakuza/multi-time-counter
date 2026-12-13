@@ -143,7 +143,10 @@ propagate to stderr with a non-zero exit and no window.
 ## Working Notes for AI Agents
 
 - Tests live beside the code: inline `#[cfg(test)] mod tests` at the bottom of most files, the
-  `#[path]` files `src/domain/timer_*_tests.rs`, and in-memory SQLite tests under
+  `#[path]` files `src/domain/timer_*_tests.rs` and `src/app/*_tests.rs` — including
+  `src/app/debounce_tests.rs` (the generalized debounce-key gate tests split out of
+  `debounce.rs`) and `src/app/info_window_lifecycle_tests.rs` (a nested `#[path]` child
+  declared from `info_window_state_tests.rs`) — and in-memory SQLite tests under
   `src/persistence/tests/` (`timer_round_trip_tests.rs` is the end-to-end usage example).
 - New items keep the Boundary Rules above: declare `mod` + `pub use` in the owning `mod.rs`,
   put validation in `domain/`/`time/` and SQL text only in `persistence/`.
@@ -167,5 +170,5 @@ propagate to stderr with a non-zero exit and no window.
   unguarded `fit_window_to_content` is the Wave 5 layout-switch hook.
 - No per-frame DB reads: repositories are queried only at boot and on `reload_from_db()`
   after state changes or error recovery; frames read in-memory lists only.
-- Clock discipline: one `now_unix()` display read per frame plus one per drained action;
-  `clock.rs` remains the sole `SystemTime::now()` call site.
+- Clock discipline: one display `now_unix()` per frame, plus one per drained Create/Apply;
+  OpenInfo/Save read no clock; `clock.rs` remains the sole `SystemTime::now()` call site.

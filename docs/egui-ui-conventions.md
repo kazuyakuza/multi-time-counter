@@ -140,8 +140,8 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
 - NO direct DB writes from UI code: all writes go through `AppState` → `TimerRepository`.
 - NO per-frame DB reads: DB access only at boot and on `reload_from_db()` after state
   changes or error recovery; frames read in-memory lists only.
-- One `now_unix()` display read per frame, plus one per drained action; `clock.rs` is
-  the sole `SystemTime::now()` call site.
+- One display `now_unix()` per frame, plus one per drained Create/Apply; OpenInfo/Save read
+  no clock; `clock.rs` is the sole `SystemTime::now()` call site.
 - Error policy: operation errors are a no-op plus a defensive `reload_from_db()` in the
   UI layer; no logging dependency in Wave 2.
 - Extending actions (Wave 3+): add the `TabAction` variant in `src/app/tabs.rs`, queue it
@@ -174,9 +174,11 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   `src/app/app_state_details_tests.rs` (declared at
   the bottom of `src/app/app_state.rs`; in-memory SQLite via `Connection::open_in_memory`
   through the shared `src/app/app_state_test_helpers.rs`), `src/app/info_window_state_tests.rs` +
-  `src/app/info_window_derived_tests.rs` (declared from `src/app/info_window_state.rs`) and
-  `src/app/debounce_tests.rs` (declared from `src/app/debounce.rs`; the former inline tests
-  moved out to respect the 200-line file rule); persistence coverage in
+  `src/app/info_window_derived_tests.rs` (declared from `src/app/info_window_state.rs`),
+  `src/app/info_window_lifecycle_tests.rs` (nested `#[path]` child declared from
+  `src/app/info_window_state_tests.rs`) and `src/app/debounce_tests.rs` (declared from
+  `src/app/debounce.rs`; the former inline tests moved out to respect the 200-line file
+  rule); persistence coverage in
   `src/persistence/tests/timer_details_update_tests.rs`; inline `#[cfg(test)] mod tests` in
   `src/app/clock.rs`, `src/app/data_dir.rs`,
   `src/app/initial_time_draft.rs`. `src/app/tabs.rs`,
