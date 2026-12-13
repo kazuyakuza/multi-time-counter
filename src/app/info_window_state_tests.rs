@@ -1,6 +1,10 @@
 use super::*;
 use crate::domain::{InitialOffset, TimerStartRequest};
 
+#[cfg(test)]
+#[path = "info_window_lifecycle_tests.rs"]
+mod lifecycle_tests;
+
 fn at(seconds: i64) -> UnixSeconds {
     UnixSeconds::new(seconds)
 }

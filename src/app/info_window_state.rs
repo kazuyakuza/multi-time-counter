@@ -99,7 +99,6 @@ impl InfoWindows {
         }
     }
 
-    #[allow(dead_code)]
     pub fn is_open(&self, timer_id: i64) -> bool {
         self.sessions.contains_key(&timer_id)
     }

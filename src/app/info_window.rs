@@ -78,12 +78,13 @@ impl InfoWindowView<'_> {
 }
 
 /// Builds and shows one floating window; returns whether the titlebar
-/// close control fired (egui flips the `open` flag it is given).
+/// close control fired. egui keeps the supplied flag set while the window is
+/// normally open and clears it only when the user closes the titlebar.
 fn show_window(ctx: &egui::Context, body: &mut InfoWindowBody<'_>) -> bool {
-    let mut open = true;
+    let mut titlebar_open = true;
     let title = format!("Timer info — {}", body.session.timer().display_name());
     let window = egui::Window::new(title)
-        .open(&mut open)
+        .open(&mut titlebar_open)
         .id(egui::Id::new((INFO_WINDOW_ID_PREFIX, body.timer_id)))
         .collapsible(false)
         .resizable(true)
@@ -93,7 +94,7 @@ fn show_window(ctx: &egui::Context, body: &mut InfoWindowBody<'_>) -> bool {
             style::INFO_WINDOW_DEFAULT_HEIGHT,
         ));
     let _ = window.show(ctx, |ui| render_body(ui, body));
-    open
+    !titlebar_open
 }
 
 fn window_should_close(titlebar_closed: bool, close_requested: bool) -> bool {
