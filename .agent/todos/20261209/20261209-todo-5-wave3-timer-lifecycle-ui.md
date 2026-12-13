@@ -38,7 +38,7 @@
   wired to the domain layer, persisted immediately, and buttons remain disabled
   for a few milliseconds after use to prevent accidental double-clicks.
 
-### Task 5: Front-end spec + verification + docs
+### Task 5: Front-end spec + verification + docs [DONE]
 
 - Front-end technical spec (4.1a) before UI implementation; front-end verification
   report (4.5a) after.

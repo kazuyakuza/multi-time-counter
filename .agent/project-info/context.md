@@ -2,7 +2,7 @@
 
 ## Current Work Focus
 
-Wave 3 (full timer lifecycle UI) Tasks 1–4 are **implemented and gate-validated**
+Wave 3 (full timer lifecycle UI) Tasks 1–5 are **implemented and gate-validated**
 on branch `feat/wave3-timer-lifecycle-ui` (2026-12-13, Critical Workflow Cycle D).
 `src/app/` now additionally has: the initial-time (backdating) creation input
 (`initial_time_draft.rs` + `initial_time_input.rs`, reset only on successful create),
@@ -14,9 +14,10 @@ extracted egui-free `ActionDrain` (`action_drain.rs`), generalized debounce keys
 (`Transition`/`OpenInfo`/`SaveDetails`) with the combined creation gate disabling the
 three editors + `New timer` together, and the R7/R19 style constants with
 `CARD_HEIGHT_ESTIMATE` 208. Container gate green (`ALL CHECKS PASSED`, exit 0,
-211 tests). Remaining for the wave: Task 5 docs wrap-up (this file), the consolidated
-4.5a verification report, operator validation (consolidated spec section 4, OP-1..OP-11,
-all PENDING), then merge.
+211 tests). All five tasks are complete and the consolidated 4.5a report now exists at
+`.kilo/plans/20261213-wave3-consolidated-frontend-verification.md` (31 PASS / 0 FAIL,
+35 pending-operator). Remaining for the wave: operator validation (consolidated spec
+section 4, OP-1..OP-11, all PENDING), then wave completion (TODO rename/merge/push).
 
 ## Recent Changes
 
@@ -78,9 +79,9 @@ all PENDING), then merge.
 1. Operator: run the consolidated Wave 3 Windows checklist (section 4 of
    `.kilo/plans/20261213-wave3-consolidated-frontend-spec.md`, OP-1..OP-11, all
    currently PENDING) on a cross-built release exe copied to `dist/`.
-2. Produce the consolidated 4.5a report
-   `.kilo/plans/20261213-wave3-consolidated-frontend-verification.md` (Cycle D
-   sub-step after 4.1b), indexing V36–V101 against the three per-task reports.
+2. Complete Wave 3: operator validation (OP-1..OP-11 in section 4 of the
+   consolidated spec, all PENDING), then rename the TODO to `...-DONE.md`, merge
+   `feat/wave3-timer-lifecycle-ui` to `main` and push to `origin main`.
 3. Process waves strictly in order (each wave depends on the previous ones).
 4. Do NOT add changelog entries until the working MVP (v1.0.0) exists (Wave 6).
 5. Each wave runs on its own `feat/<name>` branch.
