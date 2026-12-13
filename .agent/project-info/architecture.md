@@ -1,11 +1,12 @@
 # Architecture
 
-> **Status (Wave 2 complete):** the timer domain model, time helpers, SQLite persistence
+> **Status (Wave 3 complete):** the timer domain model, time helpers, SQLite persistence
 > core and the `app/` egui shell are implemented and unit-tested — shell, three tabs
-> (Running / History / Settings), timer cards with state-valid debounced actions, and
-> live ticking via running-only repaint. The settings module (`settings/`), the
-> crash-checkpoint scheduler and Windows packaging remain planned. Scope source of
-> truth: `brief.md`.
+> (Running / History / Settings), timer cards with state-valid debounced actions, live
+> ticking via running-only repaint, the initial-time (backdating) creation input, and the
+> per-timer info window (name/comment editing in every state; all other data readonly,
+> especially once stopped). The settings module (`settings/`), the crash-checkpoint
+> scheduler and Windows packaging remain planned. Scope source of truth: `brief.md`.
 
 Contents: [Module Map](#module-map-src) · [Data Flow](#data-flow) · [Boundary Rules](#boundary-rules) · [Critical Paths](#critical-paths) · [Working Notes](#working-notes-for-ai-agents)
 
@@ -46,7 +47,7 @@ propagate to stderr with a non-zero exit and no window.
   - DTOs: `StoredTimer`, `TimerTransition`, `TimerDetailsUpdate`, `CheckpointSnapshot`.
   - Typed errors: `StorageError`, `TimerUpdateError`.
   - Tests: in-memory SQLite under `persistence/tests/`.
-- `app/` (implemented; Wave 2 shell + Wave 3 Tasks 1–3) — egui shell: boot wiring in `main.rs` (before
+- `app/` (implemented; Wave 2 shell + Wave 3 Tasks 1–4) — egui shell: boot wiring in `main.rs` (before
   `run_native`),
   egui-free `AppState` over the repositories with `create_timer` (creation IS start;
   validates the initial-time `OffsetSegments` into an `InitialOffset` that backdates the
@@ -73,7 +74,7 @@ propagate to stderr with a non-zero exit and no window.
   gates clicks per `(timer id, DebounceAction)` — app-level `Transition(TimerAction)` /
   `OpenInfo` / `SaveDetails` keys leaving the domain `TimerAction` and its transition
   table untouched — plus an independent creation gate that disables the
-  three segment editors and "New timer" together (Task 3); user actions
+  three segment editors and "New timer" together (Task 1); user actions
   queue as `TabAction` (incl. `CreateTimer` carrying a copied `OffsetSegments`, `OpenInfo`
   and `SaveTimerDetails` carrying a click-time `TimerDetailsUpdate` copy) and the
   shell drains them post-render through the extracted egui-free `action_drain` dispatcher;
