@@ -2,8 +2,9 @@
 
 ## Current Work Focus
 
-Wave 3 (full timer lifecycle UI) Tasks 1–5 are **implemented and gate-validated**
-on branch `feat/wave3-timer-lifecycle-ui` (2026-12-13, Critical Workflow Cycle D).
+Wave 3 (full timer lifecycle UI) Tasks 1–5 are **implemented, gate-validated,
+merged to `main` (2026-12-13) and pushed to `origin main`** (Critical Workflow
+Cycle D). The `feat/wave3-timer-lifecycle-ui` branch was deleted; TODO renamed `...-DONE.md`.
 `src/app/` now additionally has: the initial-time (backdating) creation input
 (`initial_time_draft.rs` + `initial_time_input.rs`, reset only on successful create),
 the per-timer info window (`info_window_state.rs` with `info_window_state_tests.rs`,
@@ -16,13 +17,14 @@ three editors + `New timer` together, and the R7/R19 style constants with
 `CARD_HEIGHT_ESTIMATE` 208. Container gate green (`ALL CHECKS PASSED`, exit 0,
 211 tests). All five tasks are complete and the consolidated 4.5a report now exists at
 `.kilo/plans/20261213-wave3-consolidated-frontend-verification.md` (31 PASS / 0 FAIL,
-35 pending-operator). Remaining for the wave: operator validation (consolidated spec
-section 4, OP-1..OP-11, all PENDING), then wave completion (TODO rename/merge/push).
+35 pending-operator). Remaining: operator Windows GUI validation (OP-1..OP-11 in
+the consolidated 4.5a report, all PENDING); Wave 4 is next.
 
 ## Recent Changes
 
-- Wave 3 (branch `feat/wave3-timer-lifecycle-ui`; Tasks 1–4 `[DONE]` in
-  `20261209-todo-5`): backdating creation input; per-timer info window with
+- Wave 3 (merged to `main` as `25ec50c`, pushed to `origin main`, branch deleted
+  2026-12-13; Tasks 1–5 `[DONE]` in `20261209-todo-5-DONE`): backdating creation
+  input; per-timer info window with
   name/comment editing in every state (save via `update_details`, blank normalizes to
   ISO `display_name()` fallback); extracted `ActionDrain`; generalized
   `DebounceAction` keys; combined creation gate; `BUTTON_DEBOUNCE_MS` made private
@@ -76,12 +78,10 @@ section 4, OP-1..OP-11, all PENDING), then wave completion (TODO rename/merge/pu
 
 ## Immediate Next Steps
 
-1. Operator: run the consolidated Wave 3 Windows checklist (section 4 of
-   `.kilo/plans/20261213-wave3-consolidated-frontend-spec.md`, OP-1..OP-11, all
-   currently PENDING) on a cross-built release exe copied to `dist/`.
-2. Complete Wave 3: operator validation (OP-1..OP-11 in section 4 of the
-   consolidated spec, all PENDING), then rename the TODO to `...-DONE.md`, merge
-   `feat/wave3-timer-lifecycle-ui` to `main` and push to `origin main`.
+1. Operator: run the consolidated Wave 3 Windows checklist (OP-1..OP-11 in
+   section 4 of `.kilo/plans/20261213-wave3-consolidated-frontend-verification.md`,
+   all currently PENDING) on a cross-built release exe copied to `dist/`.
+2. Wave 4 (checkpoint scheduling/restore) is next.
 3. Process waves strictly in order (each wave depends on the previous ones).
 4. Do NOT add changelog entries until the working MVP (v1.0.0) exists (Wave 6).
 5. Each wave runs on its own `feat/<name>` branch.
