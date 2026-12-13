@@ -37,8 +37,13 @@ impl Tab {
 pub enum TabAction {
     /// New timer with the given initial HH/MM/SS offset — a copy of the draft
     /// captured at click time, so later edits cannot alter the queued creation.
-    CreateTimer { initial_segments: OffsetSegments },
-    Apply { timer_id: i64, action: TimerAction },
+    CreateTimer {
+        initial_segments: OffsetSegments,
+    },
+    Apply {
+        timer_id: i64,
+        action: TimerAction,
+    },
 }
 
 /// Param-object exception to the max-args rule: carries state + selection + now
