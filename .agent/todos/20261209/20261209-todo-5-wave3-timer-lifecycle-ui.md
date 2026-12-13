@@ -32,7 +32,7 @@
 - Stopped timers: end ISO date always visible.
 - Stopped timer rows in History are fully readonly except name and comment.
 
-### Task 4: Debounce & action wiring polish
+### Task 4: Debounce & action wiring polish [DONE]
 
 - Ensure every lifecycle action (start with backdating, pause, resume, stop) is
   wired to the domain layer, persisted immediately, and buttons remain disabled
