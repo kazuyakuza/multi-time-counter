@@ -45,24 +45,29 @@ propagate to stderr with a non-zero exit and no window.
   - Tests: in-memory SQLite under `persistence/tests/`.
 - `app/` (implemented, Wave 2) — egui shell: boot wiring in `main.rs` (before
   `run_native`),
-  egui-free `AppState` over the repositories with `create_timer` (creation IS start)
-  and `apply` (transition) operations plus the in-memory `has_running_timers`
+  egui-free `AppState` over the repositories with `create_timer` (creation IS start;
+  validates the initial-time `OffsetSegments` into an `InitialOffset` that backdates the
+  start) and `apply` (transition) operations plus the in-memory `has_running_timers`
   predicate (Tasks 1, 3 and 4); the state keeps a merged
   `active_timers_newest_first` view (running ∪ paused, creation id descending)
   rebuilt only in `reload_from_db`, so pause/resume never moves a card; tab
   dispatch in `tabs.rs`
-  — selector row plus Running (single merged active list rendered newest first +
-  "New timer"), read-only History
+  — selector row plus Running (heading → the initial-time HH/MM/SS input row → "New timer"
+  → single merged active list rendered newest first), read-only History
   (stopped cards) and Settings placeholder (Wave 5); `timer_card.rs` renders one
   card per stored timer with a visual hierarchy — primary live HH:MM:SS elapsed
   readout, secondary name heading + ISO timestamps (Started always; Stopped on
   stopped cards), tertiary state-valid buttons — sized from `style.rs`, the
   single source of text-size/spacing/window-sizing constants whose one-shot
   `apply` runs once in `TempusDeckApp::with_state` (boot, never per frame) and
-  keeps default egui fonts, colors and theme; `debounce.rs` gates clicks per
-  `(timer, action)` plus an independent creation gate (Task 3); user actions
-  queue as `TabAction` and the shell drains them
-  post-render; while any timer runs the shell schedules its own repaint every
+  keeps default egui fonts, colors and theme; the initial-time creation input lives in
+  `initial_time_draft.rs` (egui-free transient draft, never persisted, inline tests) and
+  `initial_time_input.rs` (thin `DragValue` renderer), with the shell owning the draft
+  across frames and resetting it only after a successful create/save/reload; `debounce.rs`
+  gates clicks per `(timer, action)` plus an independent creation gate that disables the
+  three segment editors and "New timer" together (Task 3); user actions
+  queue as `TabAction` (incl. `CreateTimer` carrying a copied `OffsetSegments`) and the
+  shell drains them post-render; while any timer runs the shell schedules its own repaint every
   `TICK_INTERVAL_MS` (250ms) and stays idle otherwise, so readouts tick and the
   debounce re-enable becomes observable (Task 4); sole Unix wall-clock call site
   (`clock.rs`; click gates use `debounce.rs`'s `Instant`, injectable in tests) and
