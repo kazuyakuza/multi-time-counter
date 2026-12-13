@@ -10,7 +10,7 @@
 
 ## Tasks
 
-### Task 1: Initial time (backdating) input
+### Task 1: Initial time (backdating) input [DONE]
 
 - Before starting a NEW timer, the user can set an initial time (usually 00:00:00),
   editing any of HH/MM/SS.
