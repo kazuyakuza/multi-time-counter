@@ -2,12 +2,10 @@
 
 use std::path::Path;
 
-use rusqlite::Connection;
-
+use super::test_helpers::{in_memory_repository, sources, zero_segments};
 use super::*;
 use crate::domain::{
-    DomainError, InitialOffset, OffsetSegments, Timer, TimerAction, TimerStartRequest, TimerState,
-    UnixSeconds,
+    DomainError, InitialOffset, Timer, TimerAction, TimerStartRequest, TimerState, UnixSeconds,
 };
 use crate::persistence::{TimerTransition, TimerUpdateError};
 
@@ -18,26 +16,6 @@ fn start_request() -> TimerStartRequest {
         timezone: "Europe/Lisbon".to_string(),
         hourly_rate: None,
         initial_offset: InitialOffset::zero(),
-    }
-}
-
-fn zero_segments() -> OffsetSegments {
-    OffsetSegments {
-        hours: 0,
-        minutes: 0,
-        seconds: 0,
-    }
-}
-
-fn in_memory_repository() -> TimerRepository {
-    TimerRepository::new(Connection::open_in_memory().unwrap()).unwrap()
-}
-
-fn sources(repository: TimerRepository) -> AppStateSources {
-    AppStateSources {
-        repository,
-        machine_timezone: "Europe/Lisbon".to_string(),
-        database_path: PathBuf::from("unused.sqlite3"),
     }
 }
 

@@ -1,32 +1,11 @@
 //! `AppState` backdating tests for `create_timer` (compiled via `#[path]` from app_state.rs).
 
-use rusqlite::Connection;
-
+use super::test_helpers::{in_memory_repository, sources};
 use super::*;
 use crate::domain::{
     elapsed_seconds, DomainError, EventKind, OffsetSegment, OffsetSegments, TimerState, UnixSeconds,
 };
 use crate::persistence::TimerUpdateError;
-
-fn in_memory_repository() -> TimerRepository {
-    TimerRepository::new(Connection::open_in_memory().unwrap()).unwrap()
-}
-
-fn sources(repository: TimerRepository) -> AppStateSources {
-    AppStateSources {
-        repository,
-        machine_timezone: "Europe/Lisbon".to_string(),
-        database_path: PathBuf::from("unused.sqlite3"),
-    }
-}
-
-fn zero_segments() -> OffsetSegments {
-    OffsetSegments {
-        hours: 0,
-        minutes: 0,
-        seconds: 0,
-    }
-}
 
 #[test]
 fn backdated_creation_shifts_start_and_persists_the_offset() {

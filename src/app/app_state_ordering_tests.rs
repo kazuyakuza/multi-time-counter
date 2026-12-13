@@ -1,31 +1,10 @@
-//! `AppState` merged-list ordering tests (separate file: `app_state_tests.rs`
-//! is at its 200-line limit; compiled via `#[path]`).
+//! `AppState` merged-list ordering tests (compiled via `#[path]` from
+//! `app_state.rs`).
 
-use rusqlite::Connection;
-
+use super::test_helpers::{in_memory_repository, sources, zero_segments};
 use super::*;
-use crate::domain::{OffsetSegments, TimerAction};
+use crate::domain::TimerAction;
 use crate::persistence::TimerTransition;
-
-fn in_memory_repository() -> TimerRepository {
-    TimerRepository::new(Connection::open_in_memory().unwrap()).unwrap()
-}
-
-fn sources(repository: TimerRepository) -> AppStateSources {
-    AppStateSources {
-        repository,
-        machine_timezone: "Europe/Lisbon".to_string(),
-        database_path: PathBuf::from("unused.sqlite3"),
-    }
-}
-
-fn zero_segments() -> OffsetSegments {
-    OffsetSegments {
-        hours: 0,
-        minutes: 0,
-        seconds: 0,
-    }
-}
 
 fn active_ids(state: &AppState) -> Vec<i64> {
     state

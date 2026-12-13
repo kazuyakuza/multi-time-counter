@@ -141,3 +141,7 @@ mod ordering_tests;
 #[cfg(test)]
 #[path = "app_state_backdating_tests.rs"]
 mod backdating_tests;
+
+#[cfg(test)]
+#[path = "app_state_test_helpers.rs"]
+mod test_helpers;
