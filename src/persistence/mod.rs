@@ -11,6 +11,7 @@ mod storage_error;
 mod stored_timer;
 #[cfg(test)]
 mod tests;
+mod timer_details_update;
 mod timer_reader;
 mod timer_repository;
 mod timer_transition;
@@ -22,6 +23,7 @@ pub use schema::{apply_schema, enable_foreign_keys, SCHEMA_VERSION};
 pub use settings_repository::SettingsRepository;
 pub use storage_error::StorageError;
 pub use stored_timer::StoredTimer;
+pub use timer_details_update::TimerDetailsUpdate;
 pub use timer_repository::TimerRepository;
 pub use timer_transition::TimerTransition;
 pub use timer_update_error::TimerUpdateError;

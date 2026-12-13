@@ -1,23 +1,10 @@
-//! Repaint-predicate tests for `AppState::has_running_timers` (separate file:
-//! `app_state_tests.rs` is at its 200-line limit; compiled via `#[path]`).
+//! Repaint-predicate tests for `AppState::has_running_timers` (compiled via
+//! `#[path]` from `app_state.rs`).
 
-use rusqlite::Connection;
-
+use super::test_helpers::{in_memory_repository, sources, zero_segments};
 use super::*;
 use crate::domain::TimerAction;
 use crate::persistence::TimerTransition;
-
-fn in_memory_repository() -> TimerRepository {
-    TimerRepository::new(Connection::open_in_memory().unwrap()).unwrap()
-}
-
-fn sources(repository: TimerRepository) -> AppStateSources {
-    AppStateSources {
-        repository,
-        machine_timezone: "Europe/Lisbon".to_string(),
-        database_path: PathBuf::from("unused.sqlite3"),
-    }
-}
 
 #[test]
 fn empty_state_reports_no_running_timers() {
@@ -28,14 +15,18 @@ fn empty_state_reports_no_running_timers() {
 #[test]
 fn created_timer_is_reported_running() {
     let mut state = AppState::new(sources(in_memory_repository())).unwrap();
-    state.create_timer(UnixSeconds::new(1_700_000_000)).unwrap();
+    state
+        .create_timer(UnixSeconds::new(1_700_000_000), zero_segments())
+        .unwrap();
     assert!(state.has_running_timers());
 }
 
 #[test]
 fn paused_timers_are_not_reported_running() {
     let mut state = AppState::new(sources(in_memory_repository())).unwrap();
-    state.create_timer(UnixSeconds::new(1_700_000_000)).unwrap();
+    state
+        .create_timer(UnixSeconds::new(1_700_000_000), zero_segments())
+        .unwrap();
     let timer_id = state.running_timers()[0].id();
     state
         .apply(TimerTransition {
@@ -51,8 +42,12 @@ fn paused_timers_are_not_reported_running() {
 #[test]
 fn stopped_timers_are_not_reported_running() {
     let mut state = AppState::new(sources(in_memory_repository())).unwrap();
-    state.create_timer(UnixSeconds::new(1_700_000_000)).unwrap();
-    state.create_timer(UnixSeconds::new(1_700_000_010)).unwrap();
+    state
+        .create_timer(UnixSeconds::new(1_700_000_000), zero_segments())
+        .unwrap();
+    state
+        .create_timer(UnixSeconds::new(1_700_000_010), zero_segments())
+        .unwrap();
     let first_id = state.running_timers()[0].id();
     let second_id = state.running_timers()[1].id();
     state

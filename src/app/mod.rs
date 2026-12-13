@@ -1,16 +1,26 @@
 //! egui application shell: boot wiring (`main.rs` performs the chain via the re-exported `boot_data_dir`/`DATABASE_FILE_NAME`), egui-free app state
 //! over the repositories (`app_state`), tab dispatch (`tabs`), timer cards
 //! (`timer_card`), the action debounce (`debounce`), boot errors (`boot_error`),
-//! the visual policy (`style`), the window-size estimator (`window_sizing`),
-//! and the clock and data-dir helpers.
+//! the initial-time draft (`initial_time_draft`), the initial-time input renderer
+//! (`initial_time_input`), the per-timer info-window session state
+//! (`info_window_state`), the info-window renderer (`info_window`), its extracted
+//! readonly-details renderer (`info_window_details`), the extracted post-render
+//! action dispatcher (`action_drain`), the visual policy (`style`), the
+//! window-size estimator (`window_sizing`), and the clock and data-dir helpers.
 //! Module map: `.agent/project-info/architecture.md`. Product scope:
 //! `.agent/project-info/brief.md`.
 
+mod action_drain;
 mod app_state;
 mod boot_error;
 mod clock;
 mod data_dir;
 mod debounce;
+mod info_window;
+mod info_window_details;
+mod info_window_state;
+mod initial_time_draft;
+mod initial_time_input;
 mod style;
 mod tabs;
 mod tempus_deck_app;

@@ -2,19 +2,33 @@
 
 ## Current Work Focus
 
-Wave 2 **and its UI-polish follow-up** are **implemented, validated and merged**
-(2026-12-10, Critical Workflow sessions). `src/app/` now has: eframe app shell
-(boot in `main.rs` before `run_native`), three-tab UI, timer cards with bold
-name + separator, large 32px monospaced live readout, state-valid buttons with
-300 ms debounce, single stable Running list (newest first; pause/resume never
-moves a card), History showing both Started and Stopped ISO dates, live ticking
-(250 ms repaint, running-only), fit-to-content window sizing (floor + monitor
-cap, one-shot first-frame clamp, Wave 5 hook), and GUI-only release launch
-(no console window). Container gate green (`ALL CHECKS PASSED`, exit 0,
-157 tests); Windows cross-build exit 0. Next: Wave 3.
+Wave 3 (full timer lifecycle UI) Tasks 1–5 are **implemented and gate-validated**
+on branch `feat/wave3-timer-lifecycle-ui` (2026-12-13, Critical Workflow Cycle D).
+`src/app/` now additionally has: the initial-time (backdating) creation input
+(`initial_time_draft.rs` + `initial_time_input.rs`, reset only on successful create),
+the per-timer info window (`info_window_state.rs` with `info_window_state_tests.rs`,
+`info_window_derived_tests.rs`, `info_window_lifecycle_tests.rs`; thin renderers
+`info_window.rs` + `info_window_details.rs`; name/comment editable in every state,
+readonly details), the name/comment-only `update_details` persistence path, the
+extracted egui-free `ActionDrain` (`action_drain.rs`), generalized debounce keys
+(`Transition`/`OpenInfo`/`SaveDetails`) with the combined creation gate disabling the
+three editors + `New timer` together, and the R7/R19 style constants with
+`CARD_HEIGHT_ESTIMATE` 208. Container gate green (`ALL CHECKS PASSED`, exit 0,
+211 tests). All five tasks are complete and the consolidated 4.5a report now exists at
+`.kilo/plans/20261213-wave3-consolidated-frontend-verification.md` (31 PASS / 0 FAIL,
+35 pending-operator). Remaining for the wave: operator validation (consolidated spec
+section 4, OP-1..OP-11, all PENDING), then wave completion (TODO rename/merge/push).
 
 ## Recent Changes
 
+- Wave 3 (branch `feat/wave3-timer-lifecycle-ui`; Tasks 1–4 `[DONE]` in
+  `20261209-todo-5`): backdating creation input; per-timer info window with
+  name/comment editing in every state (save via `update_details`, blank normalizes to
+  ISO `display_name()` fallback); extracted `ActionDrain`; generalized
+  `DebounceAction` keys; combined creation gate; `BUTTON_DEBOUNCE_MS` made private
+  (300 ms value unchanged, `61af13c`). Spec/verification/adherence artifacts:
+  `.kilo/plans/20261213-wave3-task1-*`, `-tasks23-*`, `-task4-debounce-wiring-*`,
+  and the wave-level `20261213-wave3-consolidated-frontend-spec.md`.
 - Wave 2 (branch `feat/wave2-egui-app-shell-tabs`) and Wave 2 UI polish
   (branch `feat/wave2-ui-polish`) both merged to `main`, pushed to `origin
   main`, branches deleted. TODO files renamed `...-DONE.md`
@@ -58,17 +72,16 @@ cap, one-shot first-frame clamp, Wave 5 hook), and GUI-only release launch
   WITHOUT `--all-targets` (test code not linted — recorded, conventions §9),
   Q2 APPDATA-fallback policy deferred. Checkpoint scheduling/restore is Wave 4;
   settings UI/defaults Wave 5 (incl. possible size-retention setting +
-  vertical↔horizontal switch which must call `fit_window_to_content`);
-  info window + name/comment editing + backdating input Wave 3.
+   vertical↔horizontal switch which must call `fit_window_to_content`).
 
 ## Immediate Next Steps
 
-1. Operator: test the refreshed exe in `dist/` (rebuilt after UI polish) —
-   checklist in `20261210-wave2-ui-polish-consolidated-frontend-verification.md`
-   Groups A–D (launch/readability/ordering/history-dates/sizing + V20 no-console).
-2. Start a NEW chat session and run the Critical Workflow on the next undone
-   wave TODO file (Wave 3; check `.agent/todos/20261209/` — todo-5 is the next
-   non-DONE file; todo-1/2/3/4 and 20261210-todo-1 are `-DONE`).
+1. Operator: run the consolidated Wave 3 Windows checklist (section 4 of
+   `.kilo/plans/20261213-wave3-consolidated-frontend-spec.md`, OP-1..OP-11, all
+   currently PENDING) on a cross-built release exe copied to `dist/`.
+2. Complete Wave 3: operator validation (OP-1..OP-11 in section 4 of the
+   consolidated spec, all PENDING), then rename the TODO to `...-DONE.md`, merge
+   `feat/wave3-timer-lifecycle-ui` to `main` and push to `origin main`.
 3. Process waves strictly in order (each wave depends on the previous ones).
 4. Do NOT add changelog entries until the working MVP (v1.0.0) exists (Wave 6).
 5. Each wave runs on its own `feat/<name>` branch.

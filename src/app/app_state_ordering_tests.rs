@@ -1,23 +1,10 @@
-//! `AppState` merged-list ordering tests (separate file: `app_state_tests.rs`
-//! is at its 200-line limit; compiled via `#[path]`).
+//! `AppState` merged-list ordering tests (compiled via `#[path]` from
+//! `app_state.rs`).
 
-use rusqlite::Connection;
-
+use super::test_helpers::{in_memory_repository, sources, zero_segments};
 use super::*;
 use crate::domain::TimerAction;
 use crate::persistence::TimerTransition;
-
-fn in_memory_repository() -> TimerRepository {
-    TimerRepository::new(Connection::open_in_memory().unwrap()).unwrap()
-}
-
-fn sources(repository: TimerRepository) -> AppStateSources {
-    AppStateSources {
-        repository,
-        machine_timezone: "Europe/Lisbon".to_string(),
-        database_path: PathBuf::from("unused.sqlite3"),
-    }
-}
 
 fn active_ids(state: &AppState) -> Vec<i64> {
     state
@@ -29,9 +16,15 @@ fn active_ids(state: &AppState) -> Vec<i64> {
 
 fn three_timer_state() -> (AppState, i64, i64, i64) {
     let mut state = AppState::new(sources(in_memory_repository())).unwrap();
-    state.create_timer(UnixSeconds::new(1_700_000_000)).unwrap();
-    state.create_timer(UnixSeconds::new(1_700_000_010)).unwrap();
-    state.create_timer(UnixSeconds::new(1_700_000_020)).unwrap();
+    state
+        .create_timer(UnixSeconds::new(1_700_000_000), zero_segments())
+        .unwrap();
+    state
+        .create_timer(UnixSeconds::new(1_700_000_010), zero_segments())
+        .unwrap();
+    state
+        .create_timer(UnixSeconds::new(1_700_000_020), zero_segments())
+        .unwrap();
     let ids = (
         state.running_timers()[0].id(),
         state.running_timers()[1].id(),
@@ -106,7 +99,9 @@ fn newly_created_timer_appears_first() {
 fn active_list_is_empty_without_active_timers() {
     let mut state = AppState::new(sources(in_memory_repository())).unwrap();
     assert!(state.active_timers_newest_first().is_empty());
-    state.create_timer(UnixSeconds::new(1_700_000_000)).unwrap();
+    state
+        .create_timer(UnixSeconds::new(1_700_000_000), zero_segments())
+        .unwrap();
     let timer_id = state.running_timers()[0].id();
     stop(&mut state, timer_id, UnixSeconds::new(1_700_000_100));
     assert!(state.active_timers_newest_first().is_empty());

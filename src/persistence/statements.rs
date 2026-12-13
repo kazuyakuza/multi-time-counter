@@ -8,6 +8,9 @@ pub(super) const INSERT_TIMER_EVENT_SQL: &str = "INSERT INTO timer_events (timer
 pub(super) const UPDATE_TIMER_STATE_SQL: &str =
     "UPDATE timers SET state = ?2, stopped_at = ?3 WHERE id = ?1";
 
+pub(super) const UPDATE_TIMER_DETAILS_SQL: &str =
+    "UPDATE timers SET name = ?2, comment = ?3 WHERE id = ?1";
+
 pub(super) const SELECT_TIMER_BY_ID_SQL: &str = "SELECT name, comment, state, created_at, started_at, stopped_at, timezone, initial_offset_seconds, hourly_rate FROM timers WHERE id = ?1";
 
 pub(super) const SELECT_TIMER_IDS_BY_STATE_SQL: &str =

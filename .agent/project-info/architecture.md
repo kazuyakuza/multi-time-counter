@@ -1,11 +1,12 @@
 # Architecture
 
-> **Status (Wave 2 complete):** the timer domain model, time helpers, SQLite persistence
+> **Status (Wave 3 complete):** the timer domain model, time helpers, SQLite persistence
 > core and the `app/` egui shell are implemented and unit-tested — shell, three tabs
-> (Running / History / Settings), timer cards with state-valid debounced actions, and
-> live ticking via running-only repaint. The settings module (`settings/`), the
-> crash-checkpoint scheduler and Windows packaging remain planned. Scope source of
-> truth: `brief.md`.
+> (Running / History / Settings), timer cards with state-valid debounced actions, live
+> ticking via running-only repaint, the initial-time (backdating) creation input, and the
+> per-timer info window (name/comment editing in every state; all other data readonly,
+> especially once stopped). The settings module (`settings/`), the crash-checkpoint
+> scheduler and Windows packaging remain planned. Scope source of truth: `brief.md`.
 
 Contents: [Module Map](#module-map-src) · [Data Flow](#data-flow) · [Boundary Rules](#boundary-rules) · [Critical Paths](#critical-paths) · [Working Notes](#working-notes-for-ai-agents)
 
@@ -38,37 +39,70 @@ propagate to stderr with a non-zero exit and no window.
   - `schema.rs`: versioned schema (`SCHEMA_VERSION` = 1) with tables `timers`,
     `timer_events`, `settings`, `checkpoint`; foreign keys enabled per connection.
   - `statements.rs` holds all DML/query SQL; `storage_codes.rs` encodes/decodes stored values.
-  - Repositories: `TimerRepository` (save, load, list by state, timestamped transitions),
+  - Repositories: `TimerRepository` (save, load, list by state, timestamped transitions,
+    and the transactional name/comment-only `update_details` — loads the existing timer,
+    calls only `rename`/`set_comment` and writes only the name/comment columns, never an
+    event row nor any state/rate/timezone/timestamp field),
     `SettingsRepository` (key/value), `CheckpointRepository` (single-row snapshot).
-  - DTOs: `StoredTimer`, `TimerTransition`, `CheckpointSnapshot`.
+  - DTOs: `StoredTimer`, `TimerTransition`, `TimerDetailsUpdate`, `CheckpointSnapshot`.
   - Typed errors: `StorageError`, `TimerUpdateError`.
   - Tests: in-memory SQLite under `persistence/tests/`.
-- `app/` (implemented, Wave 2) — egui shell: boot wiring in `main.rs` (before
+- `app/` (implemented; Wave 2 shell + Wave 3 Tasks 1–4) — egui shell: boot wiring in `main.rs` (before
   `run_native`),
-  egui-free `AppState` over the repositories with `create_timer` (creation IS start)
-  and `apply` (transition) operations plus the in-memory `has_running_timers`
+  egui-free `AppState` over the repositories with `create_timer` (creation IS start;
+  validates the initial-time `OffsetSegments` into an `InitialOffset` that backdates the
+  start), `apply` (transition), `update_details` (name/comment-only edit; reloads once on
+  success) and `stored_timer_by_id` (in-memory lookup across active ∪ stopped, never a DB
+  read) operations plus the in-memory `has_running_timers`
   predicate (Tasks 1, 3 and 4); the state keeps a merged
   `active_timers_newest_first` view (running ∪ paused, creation id descending)
   rebuilt only in `reload_from_db`, so pause/resume never moves a card; tab
   dispatch in `tabs.rs`
-  — selector row plus Running (single merged active list rendered newest first +
-  "New timer"), read-only History
+  — selector row plus Running (heading → the initial-time HH/MM/SS input row → "New timer"
+  → single merged active list rendered newest first), read-only History
   (stopped cards) and Settings placeholder (Wave 5); `timer_card.rs` renders one
   card per stored timer with a visual hierarchy — primary live HH:MM:SS elapsed
   readout, secondary name heading + ISO timestamps (Started always; Stopped on
-  stopped cards), tertiary state-valid buttons — sized from `style.rs`, the
+  stopped cards), tertiary state-valid buttons plus the `Info` button in every state (a
+  details entry point, never a lifecycle action) — sized from `style.rs`, the
   single source of text-size/spacing/window-sizing constants whose one-shot
   `apply` runs once in `TempusDeckApp::with_state` (boot, never per frame) and
-  keeps default egui fonts, colors and theme; `debounce.rs` gates clicks per
-  `(timer, action)` plus an independent creation gate (Task 3); user actions
-  queue as `TabAction` and the shell drains them
-  post-render; while any timer runs the shell schedules its own repaint every
+  keeps default egui fonts, colors and theme; the initial-time creation input lives in
+  `initial_time_draft.rs` (egui-free transient draft, never persisted, inline tests) and
+  `initial_time_input.rs` (thin `DragValue` renderer), with the shell owning the draft
+  across frames and resetting it only after a successful create/save/reload; `debounce.rs`
+  gates clicks per `(timer id, DebounceAction)` — app-level `Transition(TimerAction)` /
+  `OpenInfo` / `SaveDetails` keys leaving the domain `TimerAction` and its transition
+  table untouched — plus an independent creation gate that disables the
+  three segment editors and "New timer" together (Task 1); user actions
+  queue as `TabAction` (incl. `CreateTimer` carrying a copied `OffsetSegments`, `OpenInfo`
+  and `SaveTimerDetails` carrying a click-time `TimerDetailsUpdate` copy) and the
+  shell drains them post-render through the extracted egui-free `action_drain` dispatcher;
+  while any timer runs the shell schedules its own repaint every
   `TICK_INTERVAL_MS` (250ms) and stays idle otherwise, so readouts tick and the
   debounce re-enable becomes observable (Task 4); sole Unix wall-clock call site
   (`clock.rs`; click gates use `debounce.rs`'s `Instant`, injectable in tests) and
-  data-dir resolution (`data_dir.rs`); `window_sizing.rs` (egui-free) estimates the
+  data-dir resolution (`data_dir.rs`); the per-timer info window (Wave 3 Task 2) lives in
+  `info_window_state.rs` (egui-free `InfoWindows`/`InfoWindowSession`: at most one window
+  per timer via the `BTreeMap` key, each holding a read-only `Timer` snapshot plus raw
+  name/comment drafts and an inline save error, snapshots replaced only at action
+  boundaries) and the thin renderers `info_window.rs` + `info_window_details.rs` (stable
+  `("timer_info", id)` egui window identity, fixed R14 body order: Name/Comment editors →
+  Save changes/Close row → inline error row → readonly Started/Stopped/Timezone/rate/cost →
+  complete pause/resume event list; in-app floating `egui::Window`, never a second native
+  viewport); saving is the deferred explicit-Save flow: the renderer queues
+  `SaveTimerDetails`, the drain calls `AppState::update_details` with no clock read, on
+  success the session adopts the canonical reloaded drafts, on failure the window stays
+  open, both raw drafts survive, the full `TimerUpdateError` text shows inline and one
+  defensive reload runs; stop/pause/resume while open refresh the snapshot without closing
+  or moving the window. Task 3 visibility is satisfied by the preserved Wave 2 rendering —
+  running cards always show name + start ISO, stopped cards always show the end ISO, and
+  History rows stay fully readonly except name/comment, which are editable only through
+  that row's info window (no inline card editors); `style.rs` adds the four info-window
+  metrics and the amended `CARD_HEIGHT_ESTIMATE` (208, spec R19).
+  `window_sizing.rs` (egui-free) estimates the
   launch window size from the timer-list content (constants in `style.rs`), and the
-  shell applies a one-shot first-frame fit. Planned: info window (Wave 3), dialogs —
+  shell applies a one-shot first-frame fit. Planned: dialogs —
   exit confirm and crash restore prompt (Wave 4), layout switching (Wave 5).
 - `settings/` (planned, Wave 5) — the user's settings choices (segment visibility, layout
   orientation, exit behavior, hourly-rate defaults). Segment-visibility validation already
@@ -109,7 +143,10 @@ propagate to stderr with a non-zero exit and no window.
 ## Working Notes for AI Agents
 
 - Tests live beside the code: inline `#[cfg(test)] mod tests` at the bottom of most files, the
-  `#[path]` files `src/domain/timer_*_tests.rs`, and in-memory SQLite tests under
+  `#[path]` files `src/domain/timer_*_tests.rs` and `src/app/*_tests.rs` — including
+  `src/app/debounce_tests.rs` (the generalized debounce-key gate tests split out of
+  `debounce.rs`) and `src/app/info_window_lifecycle_tests.rs` (a nested `#[path]` child
+  declared from `info_window_state_tests.rs`) — and in-memory SQLite tests under
   `src/persistence/tests/` (`timer_round_trip_tests.rs` is the end-to-end usage example).
 - New items keep the Boundary Rules above: declare `mod` + `pub use` in the owning `mod.rs`,
   put validation in `domain/`/`time/` and SQL text only in `persistence/`.
@@ -133,5 +170,5 @@ propagate to stderr with a non-zero exit and no window.
   unguarded `fit_window_to_content` is the Wave 5 layout-switch hook.
 - No per-frame DB reads: repositories are queried only at boot and on `reload_from_db()`
   after state changes or error recovery; frames read in-memory lists only.
-- Clock discipline: one `now_unix()` display read per frame plus one per drained action;
-  `clock.rs` remains the sole `SystemTime::now()` call site.
+- Clock discipline: one display `now_unix()` per frame, plus one per drained Create/Apply;
+  OpenInfo/Save read no clock; `clock.rs` remains the sole `SystemTime::now()` call site.

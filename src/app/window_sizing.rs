@@ -13,7 +13,8 @@ use super::style;
 
 /// Estimated window inner size fitting the timer list content.
 /// `timer_count` and `stopped_count` drive the LARGER-list estimate;
-/// `screen` caps the floored result when the monitor size is known.
+/// `screen` caps the floored result when the monitor size is known. The height
+/// estimate includes the creation input row (input row + gap) above the card list.
 pub fn content_size(
     timer_count: usize,
     stopped_count: usize,
@@ -21,7 +22,10 @@ pub fn content_size(
 ) -> (f32, f32) {
     let count = timer_count.max(stopped_count);
     let width = style::CARD_WIDTH_TARGET + style::WINDOW_HORIZONTAL_CHROME;
-    let height = style::WINDOW_FIXED_HEIGHT + list_height(count);
+    let height = style::WINDOW_FIXED_HEIGHT
+        + style::INITIAL_TIME_INPUT_HEIGHT_ESTIMATE
+        + style::INITIAL_TIME_ACTION_SPACING
+        + list_height(count);
     let floored = (
         width.max(style::MIN_WINDOW_WIDTH),
         height.max(style::MIN_WINDOW_HEIGHT),

@@ -1,16 +1,21 @@
 //! egui-free application state: timers loaded by state plus the two operations
 //! the UI may invoke — `create_timer` (creation IS start) and `apply` (state
-//! transition). All persistence goes through `TimerRepository`; the UI layer
-//! never writes to the database directly. The state also keeps
-//! `active_timers_newest_first`, a merged running ∪ paused view ordered by
-//! creation id descending, rebuilt only inside `reload_from_db` so a pause/resume
-//! reload can never reorder an active card.
+//! transition) and `update_details` (a name/comment-only persisted edit).
+//! All persistence goes through `TimerRepository`; the UI layer never writes
+//! to the database directly. The state also keeps `active_timers_newest_first`,
+//! a merged running ∪ paused view ordered by creation id descending, rebuilt
+//! only inside `reload_from_db` so a pause/resume reload can never reorder an
+//! active card, and offers an in-memory by-id lookup across the active and
+//! stopped lists that never reads the database.
 
 use std::path::{Path, PathBuf};
 
-use crate::domain::{InitialOffset, Timer, TimerStartRequest, TimerState, UnixSeconds};
+use crate::domain::{
+    InitialOffset, OffsetSegments, Timer, TimerStartRequest, TimerState, UnixSeconds,
+};
 use crate::persistence::{
-    StorageError, StoredTimer, TimerRepository, TimerTransition, TimerUpdateError,
+    StorageError, StoredTimer, TimerDetailsUpdate, TimerRepository, TimerTransition,
+    TimerUpdateError,
 };
 
 pub struct AppState {
@@ -92,16 +97,21 @@ impl AppState {
     }
 
     /// Creation IS start (Wave 1 lifecycle): the timer is persisted directly in
-    /// `Running`, its start date is the creation moment. Backdating input is a
-    /// Wave 3 item and the rate UI comes later, so both stay unset here. The
-    /// timezone is the machine timezone captured at boot.
-    pub fn create_timer(&mut self, now: UnixSeconds) -> Result<(), TimerUpdateError> {
+    /// `Running`. The segments are validated by the domain (`InitialOffset::from_segments`),
+    /// which backdates `started_at` and the `Started` event; the timezone is the
+    /// machine timezone captured at boot; name/comment/rate stay unset.
+    pub fn create_timer(
+        &mut self,
+        now: UnixSeconds,
+        initial_segments: OffsetSegments,
+    ) -> Result<(), TimerUpdateError> {
+        let initial_offset = InitialOffset::from_segments(initial_segments)?;
         let request = TimerStartRequest {
             name: None,
             comment: None,
             timezone: self.machine_timezone.clone(),
             hourly_rate: None,
-            initial_offset: InitialOffset::zero(),
+            initial_offset,
         };
         let timer = Timer::start(request, now)?;
         self.repository.save(&timer)?;
@@ -114,6 +124,30 @@ impl AppState {
     /// reloads defensively (T3-D5).
     pub fn apply(&mut self, transition: TimerTransition) -> Result<(), TimerUpdateError> {
         self.repository.apply_transition(transition)?;
+        self.reload_from_db()?;
+        Ok(())
+    }
+
+    /// In-memory lookup across the active and stopped lists; `None` when the
+    /// id is absent. Opening an unknown id stays a silent no-op — this lookup
+    /// never reads the database (R13/V66).
+    pub fn stored_timer_by_id(&self, timer_id: i64) -> Option<&StoredTimer> {
+        self.active_timers_newest_first()
+            .iter()
+            .find(|stored_timer| stored_timer.id() == timer_id)
+            .or_else(|| {
+                self.stopped_timers()
+                    .iter()
+                    .find(|stored_timer| stored_timer.id() == timer_id)
+            })
+    }
+
+    /// Applies a name/comment-only details update through the repository and
+    /// reloads the lists once on success. On error it returns early WITHOUT
+    /// reloading — the drain records the inline error and reloads defensively
+    /// (R15/V64/V65).
+    pub fn update_details(&mut self, update: TimerDetailsUpdate) -> Result<(), TimerUpdateError> {
+        self.repository.update_details(update)?;
         self.reload_from_db()?;
         Ok(())
     }
@@ -130,3 +164,15 @@ mod ticking_tests;
 #[cfg(test)]
 #[path = "app_state_ordering_tests.rs"]
 mod ordering_tests;
+
+#[cfg(test)]
+#[path = "app_state_backdating_tests.rs"]
+mod backdating_tests;
+
+#[cfg(test)]
+#[path = "app_state_test_helpers.rs"]
+mod test_helpers;
+
+#[cfg(test)]
+#[path = "app_state_details_tests.rs"]
+mod details_tests;

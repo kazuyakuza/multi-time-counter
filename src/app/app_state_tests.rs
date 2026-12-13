@@ -2,8 +2,7 @@
 
 use std::path::Path;
 
-use rusqlite::Connection;
-
+use super::test_helpers::{in_memory_repository, sources, zero_segments};
 use super::*;
 use crate::domain::{
     DomainError, InitialOffset, Timer, TimerAction, TimerStartRequest, TimerState, UnixSeconds,
@@ -17,18 +16,6 @@ fn start_request() -> TimerStartRequest {
         timezone: "Europe/Lisbon".to_string(),
         hourly_rate: None,
         initial_offset: InitialOffset::zero(),
-    }
-}
-
-fn in_memory_repository() -> TimerRepository {
-    TimerRepository::new(Connection::open_in_memory().unwrap()).unwrap()
-}
-
-fn sources(repository: TimerRepository) -> AppStateSources {
-    AppStateSources {
-        repository,
-        machine_timezone: "Europe/Lisbon".to_string(),
-        database_path: PathBuf::from("unused.sqlite3"),
     }
 }
 
@@ -80,7 +67,9 @@ fn machine_timezone_and_database_path_are_exposed() {
 #[test]
 fn create_timer_persists_a_running_timer_with_machine_timezone() {
     let mut state = AppState::new(sources(in_memory_repository())).unwrap();
-    state.create_timer(UnixSeconds::new(1_700_000_000)).unwrap();
+    state
+        .create_timer(UnixSeconds::new(1_700_000_000), zero_segments())
+        .unwrap();
     assert_eq!(state.running_timers().len(), 1);
     assert_eq!(state.paused_timers().len(), 0);
     assert_eq!(state.stopped_timers().len(), 0);
@@ -97,7 +86,7 @@ fn create_timer_rejects_an_empty_machine_timezone() {
     let mut source_values = sources(in_memory_repository());
     source_values.machine_timezone = String::new();
     let mut state = AppState::new(source_values).unwrap();
-    let result = state.create_timer(UnixSeconds::new(1_700_000_000));
+    let result = state.create_timer(UnixSeconds::new(1_700_000_000), zero_segments());
     assert!(matches!(
         result,
         Err(TimerUpdateError::Domain(DomainError::EmptyTimezone))
@@ -108,7 +97,9 @@ fn create_timer_rejects_an_empty_machine_timezone() {
 #[test]
 fn apply_pause_moves_a_running_timer_to_paused() {
     let mut state = AppState::new(sources(in_memory_repository())).unwrap();
-    state.create_timer(UnixSeconds::new(1_700_000_000)).unwrap();
+    state
+        .create_timer(UnixSeconds::new(1_700_000_000), zero_segments())
+        .unwrap();
     let timer_id = state.running_timers()[0].id();
     state
         .apply(TimerTransition {
@@ -124,7 +115,9 @@ fn apply_pause_moves_a_running_timer_to_paused() {
 #[test]
 fn apply_resume_returns_a_paused_timer_to_running() {
     let mut state = AppState::new(sources(in_memory_repository())).unwrap();
-    state.create_timer(UnixSeconds::new(1_700_000_000)).unwrap();
+    state
+        .create_timer(UnixSeconds::new(1_700_000_000), zero_segments())
+        .unwrap();
     let timer_id = state.running_timers()[0].id();
     state
         .apply(TimerTransition {
@@ -147,7 +140,9 @@ fn apply_resume_returns_a_paused_timer_to_running() {
 #[test]
 fn apply_stop_moves_a_running_timer_to_stopped() {
     let mut state = AppState::new(sources(in_memory_repository())).unwrap();
-    state.create_timer(UnixSeconds::new(1_700_000_000)).unwrap();
+    state
+        .create_timer(UnixSeconds::new(1_700_000_000), zero_segments())
+        .unwrap();
     let timer_id = state.running_timers()[0].id();
     state
         .apply(TimerTransition {
@@ -163,7 +158,9 @@ fn apply_stop_moves_a_running_timer_to_stopped() {
 #[test]
 fn apply_an_invalid_transition_is_rejected() {
     let mut state = AppState::new(sources(in_memory_repository())).unwrap();
-    state.create_timer(UnixSeconds::new(1_700_000_000)).unwrap();
+    state
+        .create_timer(UnixSeconds::new(1_700_000_000), zero_segments())
+        .unwrap();
     let timer_id = state.running_timers()[0].id();
     state
         .apply(TimerTransition {
