@@ -8,7 +8,9 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::domain::{InitialOffset, Timer, TimerStartRequest, TimerState, UnixSeconds};
+use crate::domain::{
+    InitialOffset, OffsetSegments, Timer, TimerStartRequest, TimerState, UnixSeconds,
+};
 use crate::persistence::{
     StorageError, StoredTimer, TimerRepository, TimerTransition, TimerUpdateError,
 };
@@ -92,16 +94,21 @@ impl AppState {
     }
 
     /// Creation IS start (Wave 1 lifecycle): the timer is persisted directly in
-    /// `Running`, its start date is the creation moment. Backdating input is a
-    /// Wave 3 item and the rate UI comes later, so both stay unset here. The
-    /// timezone is the machine timezone captured at boot.
-    pub fn create_timer(&mut self, now: UnixSeconds) -> Result<(), TimerUpdateError> {
+    /// `Running`. The segments are validated by the domain (`InitialOffset::from_segments`),
+    /// which backdates `started_at` and the `Started` event; the timezone is the
+    /// machine timezone captured at boot; name/comment/rate stay unset.
+    pub fn create_timer(
+        &mut self,
+        now: UnixSeconds,
+        initial_segments: OffsetSegments,
+    ) -> Result<(), TimerUpdateError> {
+        let initial_offset = InitialOffset::from_segments(initial_segments)?;
         let request = TimerStartRequest {
             name: None,
             comment: None,
             timezone: self.machine_timezone.clone(),
             hourly_rate: None,
-            initial_offset: InitialOffset::zero(),
+            initial_offset,
         };
         let timer = Timer::start(request, now)?;
         self.repository.save(&timer)?;
@@ -130,3 +137,7 @@ mod ticking_tests;
 #[cfg(test)]
 #[path = "app_state_ordering_tests.rs"]
 mod ordering_tests;
+
+#[cfg(test)]
+#[path = "app_state_backdating_tests.rs"]
+mod backdating_tests;

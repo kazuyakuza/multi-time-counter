@@ -4,7 +4,7 @@
 use rusqlite::Connection;
 
 use super::*;
-use crate::domain::TimerAction;
+use crate::domain::{OffsetSegments, TimerAction};
 use crate::persistence::TimerTransition;
 
 fn in_memory_repository() -> TimerRepository {
@@ -19,6 +19,14 @@ fn sources(repository: TimerRepository) -> AppStateSources {
     }
 }
 
+fn zero_segments() -> OffsetSegments {
+    OffsetSegments {
+        hours: 0,
+        minutes: 0,
+        seconds: 0,
+    }
+}
+
 fn active_ids(state: &AppState) -> Vec<i64> {
     state
         .active_timers_newest_first()
@@ -29,9 +37,15 @@ fn active_ids(state: &AppState) -> Vec<i64> {
 
 fn three_timer_state() -> (AppState, i64, i64, i64) {
     let mut state = AppState::new(sources(in_memory_repository())).unwrap();
-    state.create_timer(UnixSeconds::new(1_700_000_000)).unwrap();
-    state.create_timer(UnixSeconds::new(1_700_000_010)).unwrap();
-    state.create_timer(UnixSeconds::new(1_700_000_020)).unwrap();
+    state
+        .create_timer(UnixSeconds::new(1_700_000_000), zero_segments())
+        .unwrap();
+    state
+        .create_timer(UnixSeconds::new(1_700_000_010), zero_segments())
+        .unwrap();
+    state
+        .create_timer(UnixSeconds::new(1_700_000_020), zero_segments())
+        .unwrap();
     let ids = (
         state.running_timers()[0].id(),
         state.running_timers()[1].id(),
@@ -106,7 +120,9 @@ fn newly_created_timer_appears_first() {
 fn active_list_is_empty_without_active_timers() {
     let mut state = AppState::new(sources(in_memory_repository())).unwrap();
     assert!(state.active_timers_newest_first().is_empty());
-    state.create_timer(UnixSeconds::new(1_700_000_000)).unwrap();
+    state
+        .create_timer(UnixSeconds::new(1_700_000_000), zero_segments())
+        .unwrap();
     let timer_id = state.running_timers()[0].id();
     stop(&mut state, timer_id, UnixSeconds::new(1_700_000_100));
     assert!(state.active_timers_newest_first().is_empty());

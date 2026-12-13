@@ -9,10 +9,12 @@ use eframe::egui;
 use super::app_state::AppState;
 use super::clock::now_unix;
 use super::debounce::DebounceClock;
+use super::initial_time_draft::InitialTimeDraft;
 use super::style;
 use super::tabs::{Tab, TabAction, TabView};
 use super::window_sizing;
-use crate::persistence::TimerTransition;
+use crate::domain::OffsetSegments;
+use crate::persistence::{TimerTransition, TimerUpdateError};
 
 /// Repaint cadence while any timer runs: ~4 Hz ticking (global decision D5).
 const TICK_INTERVAL_MS: u64 = 250;
@@ -21,6 +23,7 @@ pub struct TempusDeckApp {
     app_state: AppState,
     debounce: DebounceClock,
     selected_tab: Tab,
+    initial_time_draft: InitialTimeDraft,
     size_applied: bool,
 }
 
@@ -33,6 +36,7 @@ impl TempusDeckApp {
             app_state,
             debounce: DebounceClock::new(),
             selected_tab: Tab::Running,
+            initial_time_draft: InitialTimeDraft::default(),
             size_applied: false,
         }
     }
@@ -67,11 +71,14 @@ impl TempusDeckApp {
 
     /// Errors are ignored at the UI layer and the lists are reloaded
     /// defensively (T3-D5: no-op + reload; no logging dependency in Wave 2).
-    /// `now` is read per action at drain time (T3-D12).
+    /// `now` is read per action at drain time (T3-D12). A creation error leaves
+    /// the draft untouched; a successful creation resets it (V44/V45).
     fn drain_actions(&mut self, actions: Vec<TabAction>) {
         for tab_action in actions {
             let outcome = match tab_action {
-                TabAction::CreateTimer => self.app_state.create_timer(now_unix()),
+                TabAction::CreateTimer { initial_segments } => {
+                    self.create_timer_with(initial_segments)
+                }
                 TabAction::Apply { timer_id, action } => self.app_state.apply(TimerTransition {
                     timer_id,
                     action,
@@ -82,6 +89,21 @@ impl TempusDeckApp {
                 let _ = self.app_state.reload_from_db();
             }
         }
+    }
+
+    /// Drains one creation action: reads `now` once at drain time, runs the
+    /// existing create/save/reload path, and resets the draft to 00:00:00 ONLY
+    /// after success. On error the draft is preserved and `drain_actions` performs
+    /// the defensive reload.
+    fn create_timer_with(
+        &mut self,
+        initial_segments: OffsetSegments,
+    ) -> Result<(), TimerUpdateError> {
+        let outcome = self.app_state.create_timer(now_unix(), initial_segments);
+        if outcome.is_ok() {
+            self.initial_time_draft.reset();
+        }
+        outcome
     }
 }
 
@@ -95,6 +117,7 @@ impl eframe::App for TempusDeckApp {
                 app_state,
                 debounce,
                 selected_tab,
+                initial_time_draft,
                 ..
             } = self;
             let mut tab_view = TabView {
@@ -102,6 +125,7 @@ impl eframe::App for TempusDeckApp {
                 selected: selected_tab,
                 now,
                 debounce,
+                initial_time_draft,
                 actions: &mut actions,
             };
             tab_view.show(ui);

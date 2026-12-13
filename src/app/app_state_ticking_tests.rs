@@ -4,7 +4,7 @@
 use rusqlite::Connection;
 
 use super::*;
-use crate::domain::TimerAction;
+use crate::domain::{OffsetSegments, TimerAction};
 use crate::persistence::TimerTransition;
 
 fn in_memory_repository() -> TimerRepository {
@@ -19,6 +19,14 @@ fn sources(repository: TimerRepository) -> AppStateSources {
     }
 }
 
+fn zero_segments() -> OffsetSegments {
+    OffsetSegments {
+        hours: 0,
+        minutes: 0,
+        seconds: 0,
+    }
+}
+
 #[test]
 fn empty_state_reports_no_running_timers() {
     let state = AppState::new(sources(in_memory_repository())).unwrap();
@@ -28,14 +36,18 @@ fn empty_state_reports_no_running_timers() {
 #[test]
 fn created_timer_is_reported_running() {
     let mut state = AppState::new(sources(in_memory_repository())).unwrap();
-    state.create_timer(UnixSeconds::new(1_700_000_000)).unwrap();
+    state
+        .create_timer(UnixSeconds::new(1_700_000_000), zero_segments())
+        .unwrap();
     assert!(state.has_running_timers());
 }
 
 #[test]
 fn paused_timers_are_not_reported_running() {
     let mut state = AppState::new(sources(in_memory_repository())).unwrap();
-    state.create_timer(UnixSeconds::new(1_700_000_000)).unwrap();
+    state
+        .create_timer(UnixSeconds::new(1_700_000_000), zero_segments())
+        .unwrap();
     let timer_id = state.running_timers()[0].id();
     state
         .apply(TimerTransition {
@@ -51,8 +63,12 @@ fn paused_timers_are_not_reported_running() {
 #[test]
 fn stopped_timers_are_not_reported_running() {
     let mut state = AppState::new(sources(in_memory_repository())).unwrap();
-    state.create_timer(UnixSeconds::new(1_700_000_000)).unwrap();
-    state.create_timer(UnixSeconds::new(1_700_000_010)).unwrap();
+    state
+        .create_timer(UnixSeconds::new(1_700_000_000), zero_segments())
+        .unwrap();
+    state
+        .create_timer(UnixSeconds::new(1_700_000_010), zero_segments())
+        .unwrap();
     let first_id = state.running_timers()[0].id();
     let second_id = state.running_timers()[1].id();
     state

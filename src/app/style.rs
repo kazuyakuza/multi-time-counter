@@ -6,8 +6,10 @@
 //! spec 20261209-wave2-app-shell-tabs-frontend-spec.md and the conventions
 //! live in docs/egui-ui-conventions.md. The window-sizing constants consumed
 //! by `window_sizing` derive from card metrics (e.g. `CARD_HEIGHT_ESTIMATE`
-//! already includes the History Stopped line) and are frozen by R5.2. Default
-//! egui font families and theme/colors are kept; no custom font files.
+//! already includes the History Stopped line) and are frozen by R5.2. It also
+//! holds the two creation-input metrics (`INITIAL_TIME_ACTION_SPACING`,
+//! `INITIAL_TIME_INPUT_HEIGHT_ESTIMATE`, pinned by spec R7). Default egui font
+//! families and theme/colors are kept; no custom font files.
 
 use eframe::egui;
 
@@ -35,6 +37,11 @@ pub const WINDOW_HORIZONTAL_CHROME: f32 = 40.0;
 pub const CARD_HEIGHT_ESTIMATE: f32 = 176.0;
 /// Selector, heading/action, panel and padding vertical allowance.
 pub const WINDOW_FIXED_HEIGHT: f32 = 144.0;
+/// Vertical gap between the initial-time input row and the `New timer` button.
+pub const INITIAL_TIME_ACTION_SPACING: f32 = 8.0;
+/// Conservative single-row allowance for the initial-time input row in the
+/// launch window height estimate.
+pub const INITIAL_TIME_INPUT_HEIGHT_ESTIMATE: f32 = 32.0;
 /// Empty-state list height allowance for the fit estimate.
 pub const EMPTY_LIST_HEIGHT: f32 = 48.0;
 /// Launch window width floor.

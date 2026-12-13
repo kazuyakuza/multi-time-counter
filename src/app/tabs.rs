@@ -1,15 +1,18 @@
 //! Tab dispatch: top-level selector row (Running | History | Settings) and the
 //! three tab contents — Running lists running+paused timers as cards, History
 //! is a read-only list of stopped cards, Settings is a Wave 5 placeholder. The
-//! Running tab hosts the "New timer" action. Layout switching reuses this
-//! content in Wave 5.
+//! Running tab hosts the initial-time input row above the "New timer" action.
+//! Layout switching reuses this content in Wave 5.
 
 use eframe::egui;
 
 use super::app_state::AppState;
 use super::debounce::DebounceClock;
+use super::initial_time_draft::InitialTimeDraft;
+use super::initial_time_input::InitialTimeInput;
+use super::style;
 use super::timer_card::TimerCard;
-use crate::domain::{TimerAction, UnixSeconds};
+use crate::domain::{OffsetSegments, TimerAction, UnixSeconds};
 use crate::persistence::StoredTimer;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,17 +35,19 @@ impl Tab {
 /// One user-initiated action queued by the tab content and applied by
 /// `TempusDeckApp` after rendering (T3-D3).
 pub enum TabAction {
-    CreateTimer,
+    CreateTimer { initial_segments: OffsetSegments },
     Apply { timer_id: i64, action: TimerAction },
 }
 
 /// Param-object exception to the max-args rule: carries state + selection + now
-/// plus the per-frame debounce and deferred-action queue.
+/// plus the per-frame debounce, the shell-owned creation draft (kept across
+/// frames) and the deferred-action queue.
 pub struct TabView<'a> {
     pub app_state: &'a AppState,
     pub selected: &'a mut Tab,
     pub now: UnixSeconds,
     pub debounce: &'a mut DebounceClock,
+    pub initial_time_draft: &'a mut InitialTimeDraft,
     pub actions: &'a mut Vec<TabAction>,
 }
 
@@ -69,18 +74,33 @@ impl<'a> TabView<'a> {
 
     fn render_running_tab(&mut self, ui: &mut egui::Ui) {
         ui.heading(Tab::Running.label());
-        self.show_new_timer_button(ui);
+        self.show_creation_controls(ui);
         egui::ScrollArea::vertical().show(ui, |scroll_ui| {
             self.render_active_cards(scroll_ui);
         });
     }
 
-    fn show_new_timer_button(&mut self, ui: &mut egui::Ui) {
-        let enabled = self.debounce.allow_creation();
+    /// Creation gate is checked once per frame and drives the three segment
+    /// editors AND the `New timer` button (V46). Input row and spacing stay
+    /// outside the card `ScrollArea` (V36).
+    fn show_creation_controls(&mut self, ui: &mut egui::Ui) {
+        let creation_enabled = self.debounce.allow_creation();
+        let mut input = InitialTimeInput {
+            draft: self.initial_time_draft,
+            creation_enabled,
+        };
+        input.show(ui);
+        ui.add_space(style::INITIAL_TIME_ACTION_SPACING);
+        self.show_new_timer_button(ui, creation_enabled);
+    }
+
+    fn show_new_timer_button(&mut self, ui: &mut egui::Ui, enabled: bool) {
         let response = ui.add_enabled(enabled, egui::Button::new("New timer"));
         if response.clicked() {
             self.debounce.mark_creation_used();
-            self.actions.push(TabAction::CreateTimer);
+            self.actions.push(TabAction::CreateTimer {
+                initial_segments: self.initial_time_draft.segments(),
+            });
         }
     }
 
