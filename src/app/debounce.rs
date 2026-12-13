@@ -19,7 +19,7 @@ pub enum DebounceAction {
 }
 
 /// A few hundred ms so a double-click cannot fire two transitions (D7).
-pub const BUTTON_DEBOUNCE_MS: u64 = 300;
+const BUTTON_DEBOUNCE_MS: u64 = 300;
 
 const DEBOUNCE_WINDOW: Duration = Duration::from_millis(BUTTON_DEBOUNCE_MS);
 type NowFn = Box<dyn Fn() -> Instant>;
