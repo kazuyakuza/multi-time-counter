@@ -1,6 +1,9 @@
 //! One timer card: display name, live HH:MM:SS elapsed readout, start ISO
 //! date/time (plus, for stopped timers, the stop ISO date/time beneath it),
-//! and the state-valid action buttons with debounce.
+//! and the state-valid action buttons with debounce. Every card state also
+//! shows a tertiary `Info` button that queues `TabAction::OpenInfo`; the
+//! button is a details/editing entry point, not a lifecycle transition, and
+//! is allowed in History (V57/V62).
 //! Rendering only: actions are deferred through `TabAction` and applied by
 //! `TempusDeckApp`; no repository or connection access lives here. The info
 //! window (editable name/comment) arrives in Wave 3. Hierarchy per card:
@@ -10,7 +13,7 @@
 
 use eframe::egui;
 
-use super::debounce::DebounceClock;
+use super::debounce::{DebounceAction, DebounceClock};
 use super::style;
 use super::tabs::TabAction;
 use crate::domain::{elapsed_seconds, TimerAction, TimerState, UnixSeconds};
@@ -80,22 +83,37 @@ impl TimerCard<'_> {
             TimerState::Running => {
                 self.render_action_button(row, TimerAction::Pause);
                 self.render_action_button(row, TimerAction::Stop);
+                self.render_info_button(row);
             }
             TimerState::Paused => {
                 self.render_action_button(row, TimerAction::Resume);
                 self.render_action_button(row, TimerAction::Stop);
+                self.render_info_button(row);
             }
-            TimerState::Stopped => {}
+            TimerState::Stopped => self.render_info_button(row),
         });
     }
 
     fn render_action_button(&mut self, ui: &mut egui::Ui, action: TimerAction) {
         let timer_id = self.stored_timer.id();
-        let enabled = self.debounce.allow(timer_id, action);
+        let enabled = self
+            .debounce
+            .allow(timer_id, DebounceAction::Transition(action));
         let response = ui.add_enabled(enabled, egui::Button::new(button_label(action)));
         if response.clicked() {
-            self.debounce.mark_used(timer_id, action);
+            self.debounce
+                .mark_used(timer_id, DebounceAction::Transition(action));
             self.actions.push(TabAction::Apply { timer_id, action });
+        }
+    }
+
+    fn render_info_button(&mut self, ui: &mut egui::Ui) {
+        let timer_id = self.stored_timer.id();
+        let enabled = self.debounce.allow(timer_id, DebounceAction::OpenInfo);
+        let response = ui.add_enabled(enabled, egui::Button::new("Info"));
+        if response.clicked() {
+            self.debounce.mark_used(timer_id, DebounceAction::OpenInfo);
+            self.actions.push(TabAction::OpenInfo { timer_id });
         }
     }
 }

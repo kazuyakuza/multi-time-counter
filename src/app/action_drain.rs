@@ -1,0 +1,130 @@
+//! Egui-free post-render dispatcher: drains queued `TabAction`s against the
+//! app state, the info-window sessions and the creation draft. Extracted
+//! from the shell (`tempus_deck_app`) so the shell stays below the file
+//! limit. Clock reads: exactly one `now_unix()` per drained CreateTimer or
+//! Apply; OpenInfo and SaveTimerDetails read no clock (R18/V77).
+
+use super::app_state::AppState;
+use super::clock::now_unix;
+use super::info_window_state::InfoWindows;
+use super::initial_time_draft::InitialTimeDraft;
+use super::tabs::TabAction;
+use crate::domain::{OffsetSegments, TimerAction};
+use crate::persistence::{TimerDetailsUpdate, TimerTransition, TimerUpdateError};
+
+/// Param-object exception to the max-args rule: everything one drain owns.
+pub struct ActionDrain<'a> {
+    pub app_state: &'a mut AppState,
+    pub initial_time_draft: &'a mut InitialTimeDraft,
+    pub info_windows: &'a mut InfoWindows,
+}
+
+impl ActionDrain<'_> {
+    /// Processes actions in queue order. After EVERY Create/Apply/Save
+    /// outcome — success or defensive error recovery — open snapshots are
+    /// synchronized (R18).
+    pub fn drain(&mut self, actions: Vec<TabAction>) {
+        for tab_action in actions {
+            match tab_action {
+                TabAction::CreateTimer { initial_segments } => {
+                    self.drain_create(initial_segments);
+                }
+                TabAction::Apply { timer_id, action } => {
+                    self.drain_apply(timer_id, action);
+                }
+                TabAction::OpenInfo { timer_id } => {
+                    self.drain_open_info(timer_id);
+                }
+                TabAction::SaveTimerDetails { update } => {
+                    self.drain_save_details(update);
+                }
+            }
+        }
+    }
+
+    /// Existing create path: one drain-time `now` read; the draft resets to
+    /// 00:00:00 ONLY after the full create/save/reload success (V44/V45);
+    /// errors keep the draft and reload defensively.
+    fn drain_create(&mut self, initial_segments: OffsetSegments) {
+        let outcome = self.app_state.create_timer(now_unix(), initial_segments);
+        if outcome.is_ok() {
+            self.initial_time_draft.reset();
+        }
+        self.reload_on_error(&outcome);
+        self.synchronize_info_windows();
+    }
+
+    /// Existing apply path: one drain-time `now` read; pause/resume/stop
+    /// refresh open snapshots without closing or moving windows (R13/V67).
+    fn drain_apply(&mut self, timer_id: i64, action: TimerAction) {
+        let outcome = self.app_state.apply(TimerTransition {
+            timer_id,
+            action,
+            at: now_unix(),
+        });
+        self.reload_on_error(&outcome);
+        self.synchronize_info_windows();
+    }
+
+    /// Opens the session from in-memory state only; an unknown id is a
+    /// silent no-op with NO DB read or error surface (R13/V66). Repeated
+    /// opens are idempotent and never reset drafts/error/snapshot.
+    fn drain_open_info(&mut self, timer_id: i64) {
+        if let Some(stored_timer) = self.app_state.stored_timer_by_id(timer_id) {
+            self.info_windows.open(stored_timer);
+        }
+    }
+
+    /// Name/comment-only update with NO clock read (R18/V77). Success:
+    /// `update_details` already reloaded once — snapshots sync, then the
+    /// saved session adopts canonical trimmed drafts and clears its error
+    /// (V64). Failure: the full error display string goes to that window's
+    /// inline error row, both raw drafts are preserved, the window stays
+    /// open, and ONE defensive reload runs (R15/V65).
+    fn drain_save_details(&mut self, update: TimerDetailsUpdate) {
+        let timer_id = update.timer_id;
+        let outcome = self.app_state.update_details(update);
+        if let Err(error) = &outcome {
+            self.info_windows
+                .record_save_error(timer_id, error.to_string());
+        }
+        self.reload_on_error(&outcome);
+        self.synchronize_info_windows();
+        if outcome.is_ok() {
+            self.info_windows.reconcile_saved_drafts(timer_id);
+        }
+    }
+
+    /// Common error path: one defensive reload attempt, outcome ignored
+    /// (no logging dependency — established Wave 2 policy, R15).
+    fn reload_on_error(&mut self, outcome: &Result<(), TimerUpdateError>) {
+        if outcome.is_err() {
+            let _ = self.app_state.reload_from_db();
+        }
+    }
+
+    /// Snapshot synchronization (R13/R18): replaces every open session's
+    /// presentation snapshot from the reloaded in-memory lists (active ∪
+    /// stopped) and closes sessions whose id is genuinely absent. Dirty
+    /// drafts and save errors survive; only a successful save reconciles
+    /// drafts (R15).
+    fn synchronize_info_windows(&mut self) {
+        let present_ids: Vec<i64> = self
+            .app_state
+            .active_timers_newest_first()
+            .iter()
+            .chain(self.app_state.stopped_timers().iter())
+            .map(|stored_timer| stored_timer.id())
+            .collect();
+        for stored_timer in self
+            .app_state
+            .active_timers_newest_first()
+            .iter()
+            .chain(self.app_state.stopped_timers().iter())
+        {
+            self.info_windows
+                .refresh_snapshot(stored_timer.id(), stored_timer.timer().clone());
+        }
+        self.info_windows.close_absent(&present_ids);
+    }
+}

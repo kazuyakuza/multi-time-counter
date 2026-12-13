@@ -4,10 +4,13 @@ use rusqlite::{params, Connection, Transaction};
 
 use super::event_insert::EventInsert;
 use super::schema::prepare_connection;
-use super::statements::{INSERT_TIMER_EVENT_SQL, INSERT_TIMER_SQL, UPDATE_TIMER_STATE_SQL};
+use super::statements::{
+    INSERT_TIMER_EVENT_SQL, INSERT_TIMER_SQL, UPDATE_TIMER_DETAILS_SQL, UPDATE_TIMER_STATE_SQL,
+};
 use super::storage_codes::{encode_kind, encode_state, encode_timestamp};
 use super::storage_error::StorageError;
 use super::stored_timer::StoredTimer;
+use super::timer_details_update::TimerDetailsUpdate;
 use super::timer_reader;
 use super::timer_transition::TimerTransition;
 use super::timer_update_error::TimerUpdateError;
@@ -93,6 +96,29 @@ impl TimerRepository {
                     encode_state(timer.state()),
                     timer.stopped_at().map(encode_timestamp),
                 ],
+            )
+            .map_err(StorageError::from_rusqlite)?;
+        transaction.commit().map_err(StorageError::from_rusqlite)?;
+        Ok(())
+    }
+
+    /// Transactional name/comment-only update: loads the existing timer, calls
+    /// ONLY `rename`/`set_comment` (their normalization trims text and maps
+    /// blank/whitespace values to `None`), updates only the name/comment
+    /// columns, and commits. No event row is inserted and no state, rate,
+    /// timezone or lifecycle timestamp is read or changed (R15/V70).
+    pub fn update_details(&mut self, update: TimerDetailsUpdate) -> Result<(), TimerUpdateError> {
+        let transaction = self
+            .connection
+            .transaction()
+            .map_err(StorageError::from_rusqlite)?;
+        let mut timer = load_timer_for_update(&transaction, update.timer_id)?;
+        timer.rename(Some(update.name));
+        timer.set_comment(Some(update.comment));
+        transaction
+            .execute(
+                UPDATE_TIMER_DETAILS_SQL,
+                params![update.timer_id, timer.name(), timer.comment()],
             )
             .map_err(StorageError::from_rusqlite)?;
         transaction.commit().map_err(StorageError::from_rusqlite)?;

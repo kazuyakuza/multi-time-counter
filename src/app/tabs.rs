@@ -13,7 +13,7 @@ use super::initial_time_input::InitialTimeInput;
 use super::style;
 use super::timer_card::TimerCard;
 use crate::domain::{OffsetSegments, TimerAction, UnixSeconds};
-use crate::persistence::StoredTimer;
+use crate::persistence::{StoredTimer, TimerDetailsUpdate};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
@@ -32,8 +32,8 @@ impl Tab {
     }
 }
 
-/// One user-initiated action queued by the tab content and applied by
-/// `TempusDeckApp` after rendering (T3-D3).
+/// One user-initiated action queued by the tab content or an info window
+/// and applied by the shell's action drain after rendering.
 pub enum TabAction {
     /// New timer with the given initial HH/MM/SS offset — a copy of the draft
     /// captured at click time, so later edits cannot alter the queued creation.
@@ -43,6 +43,16 @@ pub enum TabAction {
     Apply {
         timer_id: i64,
         action: TimerAction,
+    },
+    /// Open (or keep open, idempotently) the per-timer info window.
+    OpenInfo {
+        timer_id: i64,
+    },
+    /// Commit one info window's name and comment drafts together; the
+    /// payload is a copy captured at click time, so later typing cannot
+    /// mutate the queued update.
+    SaveTimerDetails {
+        update: TimerDetailsUpdate,
     },
 }
 

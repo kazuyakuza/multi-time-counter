@@ -8,8 +8,12 @@
 //! by `window_sizing` derive from card metrics (e.g. `CARD_HEIGHT_ESTIMATE`
 //! already includes the History Stopped line) and are frozen by R5.2. It also
 //! holds the two creation-input metrics (`INITIAL_TIME_ACTION_SPACING`,
-//! `INITIAL_TIME_INPUT_HEIGHT_ESTIMATE`, pinned by spec R7). Default egui font
-//! families and theme/colors are kept; no custom font files.
+//! `INITIAL_TIME_INPUT_HEIGHT_ESTIMATE`, pinned by spec R7). It also holds the
+//! four info-window metrics (`INFO_WINDOW_DEFAULT_WIDTH`,
+//! `INFO_WINDOW_DEFAULT_HEIGHT`, `INFO_WINDOW_SECTION_SPACING`,
+//! `INFO_COMMENT_ROWS`) and the amended `CARD_HEIGHT_ESTIMATE` (208), all
+//! pinned by spec R19. Default egui font families and theme/colors are kept;
+//! no custom font files.
 
 use eframe::egui;
 
@@ -33,8 +37,9 @@ pub const CARD_SPACING: f32 = 12.0;
 pub const CARD_WIDTH_TARGET: f32 = 520.0;
 /// Panel/frame horizontal allowance added to the card width target.
 pub const WINDOW_HORIZONTAL_CHROME: f32 = 40.0;
-/// Conservative per-card height estimate, including the History Stopped line.
-pub const CARD_HEIGHT_ESTIMATE: f32 = 176.0;
+/// Conservative per-card height estimate, including the History Stopped line
+/// and the Stopped card's Info button row (amended by spec R19).
+pub const CARD_HEIGHT_ESTIMATE: f32 = 208.0;
 /// Selector, heading/action, panel and padding vertical allowance.
 pub const WINDOW_FIXED_HEIGHT: f32 = 144.0;
 /// Vertical gap between the initial-time input row and the `New timer` button.
@@ -48,6 +53,14 @@ pub const EMPTY_LIST_HEIGHT: f32 = 48.0;
 pub const MIN_WINDOW_WIDTH: f32 = 480.0;
 /// Launch window height floor.
 pub const MIN_WINDOW_HEIGHT: f32 = 320.0;
+/// Initial logical-point width of each floating info window.
+pub const INFO_WINDOW_DEFAULT_WIDTH: f32 = 420.0;
+/// Initial logical-point height; long content uses vertical scrolling.
+pub const INFO_WINDOW_DEFAULT_HEIGHT: f32 = 300.0;
+/// Vertical gap between editor, save/error, detail, and event sections.
+pub const INFO_WINDOW_SECTION_SPACING: f32 = 8.0;
+/// Visible rows for the multiline comment editor.
+pub const INFO_COMMENT_ROWS: usize = 4;
 
 /// Applies the app-wide text sizes once per app lifetime (called from the
 /// `TempusDeckApp` constructor; never per frame). Mutates only `text_styles`

@@ -7,6 +7,17 @@ use std::time::{Duration, Instant};
 
 use crate::domain::TimerAction;
 
+/// App-level debounce gate keys (R18): lifecycle buttons keep their domain
+/// `TimerAction` identity wrapped in `Transition`; opening an info window
+/// and saving its details are app concerns and never join the domain
+/// transition table or persistence transitions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum DebounceAction {
+    Transition(TimerAction),
+    OpenInfo,
+    SaveDetails,
+}
+
 /// A few hundred ms so a double-click cannot fire two transitions (D7).
 pub const BUTTON_DEBOUNCE_MS: u64 = 300;
 
@@ -14,7 +25,7 @@ const DEBOUNCE_WINDOW: Duration = Duration::from_millis(BUTTON_DEBOUNCE_MS);
 type NowFn = Box<dyn Fn() -> Instant>;
 
 pub struct DebounceClock {
-    last_used_by_key: HashMap<(i64, TimerAction), Instant>,
+    last_used_by_key: HashMap<(i64, DebounceAction), Instant>,
     creation_last_used: Option<Instant>,
     now_fn: NowFn,
 }
@@ -44,13 +55,13 @@ impl DebounceClock {
     }
 
     /// `true` while the (timer, action) button may be pressed again.
-    pub fn allow(&self, timer_id: i64, action: TimerAction) -> bool {
+    pub fn allow(&self, timer_id: i64, action: DebounceAction) -> bool {
         self.last_used_by_key
             .get(&(timer_id, action))
             .is_none_or(|last_used| self.gate_open(*last_used))
     }
 
-    pub fn mark_used(&mut self, timer_id: i64, action: TimerAction) {
+    pub fn mark_used(&mut self, timer_id: i64, action: DebounceAction) {
         self.last_used_by_key
             .insert((timer_id, action), (self.now_fn)());
     }
@@ -71,69 +82,5 @@ impl DebounceClock {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::cell::Cell;
-    use std::rc::Rc;
-    use std::time::{Duration, Instant};
-
-    use super::*;
-
-    fn fake_clock() -> (DebounceClock, Rc<Cell<Instant>>) {
-        let now_cell = Rc::new(Cell::new(Instant::now()));
-        let cell_clone = Rc::clone(&now_cell);
-        let clock = DebounceClock::with_now_fn(Box::new(move || cell_clone.get()));
-        (clock, now_cell)
-    }
-
-    fn advance(clock_time: &Rc<Cell<Instant>>, millis: u64) {
-        clock_time.set(clock_time.get() + Duration::from_millis(millis));
-    }
-
-    #[test]
-    fn allow_is_true_before_first_use() {
-        let (clock, _) = fake_clock();
-        assert!(clock.allow(1, TimerAction::Pause));
-    }
-
-    #[test]
-    fn mark_used_disables_within_the_window() {
-        let (mut clock, clock_time) = fake_clock();
-        clock.mark_used(1, TimerAction::Pause);
-        advance(&clock_time, 299);
-        assert!(!clock.allow(1, TimerAction::Pause));
-        advance(&clock_time, 1);
-        assert!(clock.allow(1, TimerAction::Pause));
-    }
-
-    #[test]
-    fn different_keys_do_not_block_each_other() {
-        let (mut clock, _) = fake_clock();
-        clock.mark_used(1, TimerAction::Pause);
-        assert!(!clock.allow(1, TimerAction::Pause));
-        assert!(clock.allow(1, TimerAction::Resume));
-        assert!(clock.allow(2, TimerAction::Pause));
-    }
-
-    #[test]
-    fn creation_gate_is_independent_of_timer_keys() {
-        let (mut creation_clock, _) = fake_clock();
-        creation_clock.mark_creation_used();
-        assert!(!creation_clock.allow_creation());
-        assert!(creation_clock.allow(1, TimerAction::Pause));
-
-        let (mut timer_clock, _) = fake_clock();
-        timer_clock.mark_used(1, TimerAction::Pause);
-        assert!(!timer_clock.allow(1, TimerAction::Pause));
-        assert!(timer_clock.allow_creation());
-    }
-
-    #[test]
-    fn mark_creation_used_disables_within_the_window() {
-        let (mut clock, clock_time) = fake_clock();
-        clock.mark_creation_used();
-        advance(&clock_time, 299);
-        assert!(!clock.allow_creation());
-        advance(&clock_time, 1);
-        assert!(clock.allow_creation());
-    }
-}
+#[path = "debounce_tests.rs"]
+mod tests;
