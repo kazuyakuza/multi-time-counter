@@ -1,6 +1,7 @@
 # egui UI Conventions
 
-Conventions for future egui waves (3–6), derived from the Wave 2 app shell.
+Conventions for future egui waves (3–6), derived from the Wave 2 app shell and the
+Wave 3 info window.
 
 ## 1. Purpose
 
@@ -21,6 +22,7 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
 - [9. Known gaps / observations](#9-known-gaps--observations)
 - [10. Window sizing rule](#10-window-sizing-rule)
 - [11. Style policy (`style.rs`)](#11-style-policy-stylers)
+- [12. Info window (`egui::Window`)](#12-info-window-eguiwindow)
 
 ## 3. Tab structure
 
@@ -73,19 +75,28 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   by `ui.separator()`, plus Body-size (18 px) ISO timestamps; TERTIARY = the
   state-valid buttons (16 px Button text, full-word labels). Do not restyle
   individual buttons per card.
-- Buttons are STATE-VALID only via an exact `TimerState` match — Running: Pause + Stop;
-  Paused: Resume + Stop; Stopped: none. There is no Start button: creation IS start.
+- Buttons are STATE-VALID only via an exact `TimerState` match — Running: Pause + Stop +
+  Info; Paused: Resume + Stop + Info; Stopped: Info alone. There is no Start button:
+  creation IS start. The `Info` button is the details/editing entry point (§12), not a
+  lifecycle transition, and is allowed in History.
 - The card is a param object (`TimerCard`) per the max-args rule; do not grow its
   constructor argument list.
-- The name is display-only (`display_name()`) until the Wave 3 info window adds editing.
+- The card name stays display-only (`display_name()`); name/comment editing lives only in
+  the per-timer info window (§12), never inline on the card row — History rows are fully
+  readonly otherwise.
 - **Real examples:** `src/app/timer_card.rs` — `TimerCard::show` (frame + top-to-bottom
-  order), `render_buttons` (exact `TimerState` match), `button_label`;
+  order), `render_buttons` (exact `TimerState` match), `render_info_button`,
+  `button_label`;
   `src/app/tabs.rs::render_cards` builds one card per stored timer.
 
 ## 5. Debounce (`DebounceClock`)
 
-- Window: 300 ms (`BUTTON_DEBOUNCE_MS`). Gates are keyed per `(timer id, action)` plus
-  an independent creation gate (`allow_creation` / `mark_creation_used`).
+- Window: 300 ms (`BUTTON_DEBOUNCE_MS`). Gates are keyed per `(timer id, DebounceAction)`
+  where the app-level `DebounceAction` is `Transition(TimerAction)` (lifecycle),
+  `OpenInfo` or `SaveDetails` — Info/Save never join the domain `TimerAction`, its
+  transition table or persistence. Different timers and different action kinds never
+  block each other (an open-Info click never blocks Save). Creation keeps its independent
+  gate (`allow_creation` / `mark_creation_used`).
 - **Combined creation gate (Wave 3 Task 1):** the one per-frame `allow_creation()` boolean
   feeds ALL creation controls — the three initial-time `DragValue` editors and the
   `New timer` button — through `ui.add_enabled`, so for 300 ms after an accepted click all
@@ -95,10 +106,14 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
 - Mandatory pattern for every clickable action: check `allow` / `allow_creation` →
   render with `ui.add_enabled` → on click call `mark_used` / `mark_creation_used` →
   queue the action (`TabAction`). Never apply the action inline in the renderer.
-- `DebounceClock` is egui-free and uses an injected `Instant` clock for unit tests.
-- **Real examples:** `src/app/debounce.rs` (gate + its inline `#[cfg(test)]` tests);
+- `DebounceClock` is egui-free and uses an injected `Instant` clock for unit tests (moved
+  to `src/app/debounce_tests.rs` via `#[path]` when the gate keys were generalized).
+- **Real examples:** `src/app/debounce.rs` (gate) + `src/app/debounce_tests.rs` (fake-clock
+  boundary and cross-key independence tests);
   the full mandatory pattern at the call sites `src/app/timer_card.rs::render_action_button`
-  (per-timer gate) and `src/app/tabs.rs::show_creation_controls` / `show_new_timer_button`
+  (per-timer gate), `src/app/timer_card.rs::render_info_button` /
+  `src/app/info_window.rs::render_save_button` (OpenInfo/SaveDetails gates) and
+  `src/app/tabs.rs::show_creation_controls` / `show_new_timer_button`
   (the creation gate feeding the three editors and the button).
 
 ## 6. Repaint cadence rule
@@ -119,7 +134,9 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
 ## 7. Immediate-mode data flow
 
 - State lives in `AppState` (egui-free); UI files are thin renderers and delegators.
-- User actions are queued as `TabAction` and drained by the shell after rendering.
+- User actions are queued as `TabAction` and drained by the shell after rendering. The
+  shell `update` order is fixed: one-shot sizing → one display `now_unix()` → cards →
+  currently open info windows (same frame `now`) → one action drain → running-only repaint.
 - NO direct DB writes from UI code: all writes go through `AppState` → `TimerRepository`.
 - NO per-frame DB reads: DB access only at boot and on `reload_from_db()` after state
   changes or error recovery; frames read in-memory lists only.
@@ -128,11 +145,13 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
 - Error policy: operation errors are a no-op plus a defensive `reload_from_db()` in the
   UI layer; no logging dependency in Wave 2.
 - Extending actions (Wave 3+): add the `TabAction` variant in `src/app/tabs.rs`, queue it
-  from the renderer, handle it in `src/app/tempus_deck_app.rs::drain_actions` — the
-  exhaustive `match` forces every new action to be wired.
+  from the renderer, handle it in `src/app/action_drain.rs::ActionDrain::drain` (the
+  egui-free dispatcher called by `src/app/tempus_deck_app.rs::drain_actions`) — the
+  exhaustive `match` forces every new action to be wired. Renderers never call `AppState`,
+  `TimerRepository` or domain mutation methods directly.
 - **Real examples:** `src/app/app_state.rs` (egui-free state; writes only via
-  `TimerRepository`), `src/app/tempus_deck_app.rs::drain_actions` (post-render drain +
-  defensive reload), `src/app/clock.rs::now_unix` (the only `SystemTime::now()` site —
+  `TimerRepository`), `src/app/action_drain.rs::ActionDrain::drain` (post-render drain +
+  defensive reload, extracted from the shell), `src/app/clock.rs::now_unix` (the only `SystemTime::now()` site —
   `src/app/debounce.rs`'s injected `Instant` clock is the sanctioned monotonic exception
   for click gates).
 
@@ -140,20 +159,29 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
 
 - egui-free logic (app state, debounce) carries its own tests: inline `#[cfg(test)]` or
   `#[path]` split files, with in-memory SQLite like `persistence/tests/`.
-- Rendering files (`tabs.rs`, `timer_card.rs`, `tempus_deck_app.rs`, `initial_time_input.rs`)
-  stay thin and untested.
+- Rendering files (`tabs.rs`, `timer_card.rs`, `tempus_deck_app.rs`, `initial_time_input.rs`,
+  `info_window.rs`, `info_window_details.rs`)
+  stay thin and untested; their egui-free logic lives in `info_window_state.rs` /
+  `action_drain.rs`, so window behavior is testable without an egui context (sessions even
+  use the private `open_timer` constructor — no repository fixture needed).
 - egui-free app-state `#[path]` test modules share their fixtures (`in_memory_repository`,
   `sources`, `zero_segments`) via one `test_helpers` module (`app_state_test_helpers.rs`,
   declared `#[cfg(test)] #[path]` from `app_state.rs`) instead of re-declaring them per file;
   the egui-free `initial_time_draft.rs` carries inline `#[cfg(test)]` tests.
 - Every `src/` change passes the container gate (`scripts/dev-checks.sh`) before commit.
 - **Real examples:** `#[path]` test splits `src/app/app_state_tests.rs` /
-  `src/app/app_state_ticking_tests.rs` / `src/app/app_state_backdating_tests.rs` (declared at
+  `src/app/app_state_ticking_tests.rs` / `src/app/app_state_backdating_tests.rs` /
+  `src/app/app_state_details_tests.rs` (declared at
   the bottom of `src/app/app_state.rs`; in-memory SQLite via `Connection::open_in_memory`
-  through the shared `src/app/app_state_test_helpers.rs`); inline `#[cfg(test)] mod tests` in
-  `src/app/debounce.rs`, `src/app/clock.rs`, `src/app/data_dir.rs`,
+  through the shared `src/app/app_state_test_helpers.rs`), `src/app/info_window_state_tests.rs` +
+  `src/app/info_window_derived_tests.rs` (declared from `src/app/info_window_state.rs`) and
+  `src/app/debounce_tests.rs` (declared from `src/app/debounce.rs`; the former inline tests
+  moved out to respect the 200-line file rule); persistence coverage in
+  `src/persistence/tests/timer_details_update_tests.rs`; inline `#[cfg(test)] mod tests` in
+  `src/app/clock.rs`, `src/app/data_dir.rs`,
   `src/app/initial_time_draft.rs`. `src/app/tabs.rs`,
-  `src/app/timer_card.rs`, `src/app/initial_time_input.rs` and `src/app/tempus_deck_app.rs`
+  `src/app/timer_card.rs`, `src/app/initial_time_input.rs`, `src/app/info_window.rs`,
+  `src/app/info_window_details.rs` and `src/app/tempus_deck_app.rs`
   carry no tests by design.
 
 ## 9. Known gaps / observations
@@ -202,9 +230,13 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   (Body 18, Heading 24, Button 16, Small 14, Monospace 18, Elapsed 32), spacing
   (`CARD_SECTION_SPACING` 8, `CARD_SPACING` 12), the creation-input metrics
   (`INITIAL_TIME_ACTION_SPACING` 8, `INITIAL_TIME_INPUT_HEIGHT_ESTIMATE` 32 —
-  Wave 3 Task 1, pinned by spec R7) and window-sizing metrics
+  Wave 3 Task 1, pinned by spec R7), the info-window metrics
+  (`INFO_WINDOW_DEFAULT_WIDTH` 420, `INFO_WINDOW_DEFAULT_HEIGHT` 300,
+  `INFO_WINDOW_SECTION_SPACING` 8, `INFO_COMMENT_ROWS` 4 — Wave 3 Tasks 2+3, pinned by
+  spec R19) and window-sizing metrics
   (`CARD_WIDTH_TARGET` 520, `WINDOW_HORIZONTAL_CHROME` 40, `CARD_HEIGHT_ESTIMATE`
-  176, `WINDOW_FIXED_HEIGHT` 144, `EMPTY_LIST_HEIGHT` 48, `MIN_WINDOW_WIDTH` 480,
+  208 — amended from 176 by spec R19 for the always-present Stopped-card Info row,
+  `WINDOW_FIXED_HEIGHT` 144, `EMPTY_LIST_HEIGHT` 48, `MIN_WINDOW_WIDTH` 480,
   `MIN_WINDOW_HEIGHT` 320).
 - Rendering files import these constants via `super::style`; no hard-coded sizes
   in `tabs.rs`/`timer_card.rs`/`tempus_deck_app.rs` (no magic numbers).
@@ -215,7 +247,59 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
 - `style` is a PRIVATE module (`mod style;` in `src/app/mod.rs`); consumers use
   `super::style` — no same-name re-export (amended spec R2.1).
 - The values are frozen by the "Wave 2 Follow-up Revision" (R2.1, R5.2) of
-  `.kilo/plans/20261209-wave2-app-shell-tabs-frontend-spec.md`; changing a value
+  `.kilo/plans/20261209-wave2-app-shell-tabs-frontend-spec.md`; the info-window metrics
+  and the `CARD_HEIGHT_ESTIMATE` amendment are pinned by R19 of
+  `.kilo/plans/20261213-wave3-tasks23-info-window-frontend-spec.md`; changing a value
   requires a spec amendment.
 - **Real examples:** `src/app/style.rs` (constants + `apply`);
   `src/app/timer_card.rs` (constant-driven hierarchy).
+
+## 12. Info window (`egui::Window`)
+
+Wave 3 Tasks 2+3 conventions (4.1a spec `.kilo/plans/20261213-wave3-tasks23-info-window-frontend-spec.md`,
+R11–R19):
+
+- The "second window" is an in-app floating, non-modal `egui::Window` in the existing
+  native viewport: movable, resizable, `vscroll(true)`, never `show_viewport_*`, never a
+  second native viewport, never a modal dialog.
+- **Window identity:** stable `egui::Id::new(("timer_info", timer_id))` — equal display
+  names or a rename must never merge egui window memory. The visible title
+  `Timer info — <display_name>` reflects the persisted snapshot, not unsaved text.
+- **Multiplicity:** many timers may have windows open at once but AT MOST ONE WINDOW PER
+  TIMER (the `BTreeMap` key in `InfoWindows` enforces it); repeated Info clicks are
+  idempotent (no second window, no draft/error/snapshot reset); tab switching never closes
+  windows; unknown ids open nothing silently (no DB read).
+- **Egui-free sessions** (`info_window_state.rs`): each window holds a read-only `Timer`
+  snapshot plus raw name/comment drafts and an optional inline save error. Snapshots sync
+  only at open/action boundaries in `action_drain` (never per frame); dirty drafts and the
+  error SURVIVE synchronization and only a successful Save canonicalizes them; Close
+  discards drafts without confirmation, and stop/pause/resume while open refresh the
+  snapshot without closing or moving the window.
+- **R14 body order (fixed, top to bottom):** Name singleline editor → Comment multiline
+  editor (`INFO_COMMENT_ROWS` rows) → `horizontal_wrapped` row `Save changes` then `Close`
+  → inline error row in `ui.visuals().error_fg_color` (when present) → separator +
+  readonly Started / Stopped (stopped only, `-` fallback kept) / Timezone / hourly rate +
+  derived cost (rows absent when no rate) → separator + the COMPLETE Paused/Resumed event
+  list in original order (Started/Stopped have dedicated rows; no truncation, grouping or
+  reversal; exact `No pause/resume events.` when empty). Labels use `labelled_by`; only
+  Name/Comment are editable — in EVERY state, including Stopped.
+- **Explicit debounced Save (draft model):** typing, focus loss and Enter never persist
+  (Enter in Comment is a newline); `Save changes` is enabled only while dirty AND the
+  per-timer `SaveDetails` gate is open — the compound predicate goes behind a named
+  helper. On an accepted click: `mark_used(timer_id, DebounceAction::SaveDetails)` → clear
+  the old error → queue a copied `TimerDetailsUpdate`; never persist inline. Success
+  reloads once and reconciles drafts to canonical trimmed values (blank normalizes to
+  `None`, restoring the ISO `display_name()` fallback); failure keeps the window open with
+  both raw drafts, shows the full `TimerUpdateError` inline and runs one defensive reload.
+- **Readonly data rules:** all timestamps render via `format_iso_utc` (fixed UTC text, no
+  local-time conversion); the Timezone row is the timer's captured string, never
+  `machine_timezone()`; cost comes from the egui-free `counted_cost` helper at two
+  decimals (`Cost: unavailable` on elapsed errors, rows hidden when rate is `None`).
+- **Style:** window size/spacing/rows come only from the four R19 `style.rs` constants;
+  editors use `desired_width(ui.available_width())` (never infinite width); existing text
+  styles, default fonts/colors/theme; full-word `Info`/`Save changes`/`Close` labels (no
+  icon-only buttons); main-window auto-fit never runs for info windows.
+- **Real examples:** `src/app/info_window.rs` (`show_window` identity/config,
+  `render_body` order, `save_changes_enabled`), `src/app/info_window_details.rs`
+  (readonly rows), `src/app/info_window_state.rs` (sessions, `pause_resume_events`,
+  `counted_cost`), `src/app/action_drain.rs::drain_save_details` (deferred Save flow).
