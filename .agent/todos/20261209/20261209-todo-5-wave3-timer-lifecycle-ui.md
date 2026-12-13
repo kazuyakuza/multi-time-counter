@@ -18,7 +18,7 @@
   elapsed time starts at the set value (validated domain rule from Wave 1).
 - The input resets to 00:00:00 for each new timer.
 
-### Task 2: Info window (per-timer second window)
+### Task 2: Info window (per-timer second window) [DONE]
 
 - An "info" button on each timer opens a second window with full details:
   name, comment, start ISO date/time, stop ISO date/time (if stopped), ALL
@@ -26,7 +26,7 @@
 - Name and comment are editable in the info window in ANY state; all other data is
   readonly, especially once stopped.
 
-### Task 3: Visibility rules for timer data
+### Task 3: Visibility rules for timer data [DONE]
 
 - Running timers: name + start ISO date always visible.
 - Stopped timers: end ISO date always visible.
