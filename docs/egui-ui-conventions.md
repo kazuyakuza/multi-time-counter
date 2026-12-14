@@ -1,7 +1,7 @@
 # egui UI Conventions
 
-Conventions for future egui waves (3–6), derived from the Wave 2 app shell and the
-Wave 3 info window.
+Conventions for future egui waves (3–6), derived from the Wave 2 app shell, the
+Wave 3 info window and the 20261214 operator-feedback Task 2 card restyle (§§4, 11, 12).
 
 ## 1. Purpose
 
@@ -62,31 +62,43 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
 ## 4. TimerCard composition
 
 - One card component (`TimerCard`) serves all states: `Running`, `Paused`, `Stopped`.
-- Top-to-bottom order: name → live elapsed → timestamps → buttons. Running and
-  Paused cards show `Started:` only; Stopped cards show `Started:` then
-  `Stopped:` (preserving the existing `-` stop fallback).
+- Top-to-bottom order (20261214 Task 2 restyle): name → counter row (live elapsed
+  left, lifecycle glyph icons right) → `From:`/`To:` timestamp rows → `Info` row.
+  Running and Paused cards show `From:` only; Stopped cards show `From:` then
+  `To:` (preserving the existing `-` stop fallback).
 - Separate cards with `egui::Frame::group(ui.style())`; the inter-card gap is
   12 px (`style::CARD_SPACING`), and the in-card section gap before the
   timestamps and the buttons is 8 px (`style::CARD_SECTION_SPACING`) — two
   different constants, do not conflate them.
-- **Card hierarchy (pinned by the spec revision, no inversions):** PRIMARY = the
-  live HH:MM:SS elapsed readout, 32 px monospace (`style::ELAPSED_TEXT_SIZE`);
-  SECONDARY = the timer name as strong Heading text (24 px) immediately followed
-  by `ui.separator()`, plus Body-size (18 px) ISO timestamps; TERTIARY = the
-  state-valid buttons (16 px Button text, full-word labels). Do not restyle
-  individual buttons per card.
+- **Card hierarchy (pinned by the 20261214 Task 2 spec R2, no inversions):** PRIMARY =
+  the live HH:MM:SS elapsed readout, 32 px monospace (`style::ELAPSED_TEXT_SIZE`);
+  SECONDARY = the timer name as strong 20 px proportional text
+  (`style::TIMER_NAME_TEXT_SIZE`, not Heading) immediately followed by
+  `ui.separator()`, plus 16 px proportional (`style::TIMER_TIMESTAMP_TEXT_SIZE`)
+  `From:`/`To:` timestamps rendered human-readable via `format_human_utc`
+  (`src/time/human_date_time.rs`, `YYYY-MM-DD HH:MM UTC`, seconds truncated, UTC
+  rendered explicitly); TERTIARY = the state-valid lifecycle glyph buttons
+  (⏸/▶/⏹ at 28 px, `style::ACTION_ICON_TEXT_SIZE`, inside 44 px min-size buttons,
+  `style::ACTION_ICON_BUTTON_SIZE`, 8 px gap, `style::ACTION_ICON_SPACING`) carried by
+  the counter row right-aligned and vertically centered, each with a tooltip and an
+  accessibility label carrying the word Pause/Resume/Stop; the full-word `Info`
+  button sits ALONE in a bottom row below the dates in every state. Display format
+  is human-readable; storage stays ISO (`format_iso_utc`/`parse_iso_utc` unchanged,
+  never shown raw on the card). Do not restyle individual buttons per card.
 - Buttons are STATE-VALID only via an exact `TimerState` match — Running: Pause + Stop +
-  Info; Paused: Resume + Stop + Info; Stopped: Info alone. There is no Start button:
-  creation IS start. The `Info` button is the details/editing entry point (§12), not a
-  lifecycle transition, and is allowed in History.
+  Info; Paused: Resume + Stop + Info; Stopped: Info alone (lifecycle actions render as
+  glyph icons in the counter row; `Info` stays a full-word text button). There is no Start
+  button: creation IS start. The `Info` button is the details/editing entry point (§12), not
+  a lifecycle transition, and is allowed in History.
 - The card is a param object (`TimerCard`) per the max-args rule; do not grow its
   constructor argument list.
 - The card name stays display-only (`display_name()`); name/comment editing lives only in
   the per-timer info window (§12), never inline on the card row — History rows are fully
   readonly otherwise.
 - **Real examples:** `src/app/timer_card.rs` — `TimerCard::show` (frame + top-to-bottom
-  order), `render_buttons` (exact `TimerState` match), `render_info_button`,
-  `button_label`;
+  order), `render_counter_row` / `render_lifecycle_buttons` (exact `TimerState` match),
+  `render_timestamps`, `render_info_button`,
+  `action_glyph` / `action_label` / `lifecycle_button`;
   `src/app/tabs.rs::render_cards` builds one card per stored timer.
 
 ## 5. Debounce (`DebounceClock`)
@@ -281,8 +293,13 @@ value below is a spec-pinned acceptance number, not local tuning.
 ## 11. Style policy (`style.rs`)
 
 - `src/app/style.rs` is the SINGLE source of all visual constants: text sizes
-  (Body 18, Heading 24, Button 16, Small 14, Monospace 18, Elapsed 32), spacing
-  (`CARD_SECTION_SPACING` 8, `CARD_SPACING` 12), the creation-input metrics
+  (Body 18, Heading 24, Button 16, Small 14, Monospace 18, Elapsed 32), the five
+  Task 2 card-local metrics (`TIMER_NAME_TEXT_SIZE` 20 with bold strong text,
+  `TIMER_TIMESTAMP_TEXT_SIZE` 16, `ACTION_ICON_TEXT_SIZE` 28,
+  `ACTION_ICON_BUTTON_SIZE` 44, `ACTION_ICON_SPACING` 8 — card-local
+  RichText/button metrics, NOT new global text styles;
+  `TIMER_TIMESTAMP_TEXT_SIZE` is card-only: info-window rows keep Body),
+  spacing (`CARD_SECTION_SPACING` 8, `CARD_SPACING` 12), the creation-input metrics
   (`INITIAL_TIME_ACTION_SPACING` 8, `INITIAL_TIME_INPUT_HEIGHT_ESTIMATE` 32 —
   Wave 3 Task 1, pinned by spec R7), the info-window metrics
   (`INFO_WINDOW_DEFAULT_WIDTH` 420, `INFO_WINDOW_DEFAULT_HEIGHT` 300,
@@ -307,8 +324,11 @@ value below is a spec-pinned acceptance number, not local tuning.
   and the `CARD_HEIGHT_ESTIMATE` amendment are pinned by R19 of
   `.kilo/plans/20261213-wave3-tasks23-info-window-frontend-spec.md`; the four derived
   window-sizing aliases are pinned by R15 of
-  `.kilo/plans/20261214-feedback-task1-window-sizing-frontend-spec.md`; changing a value
-  requires a spec amendment.
+  `.kilo/plans/20261214-feedback-task1-window-sizing-frontend-spec.md`; the five Task 2
+  card metrics are pinned by R2 of
+  `.kilo/plans/20261214-feedback-task2-card-restyle-frontend-spec.md` (card restyle;
+  `CARD_HEIGHT_ESTIMATE` stays 208 — the layout keeps one elapsed row, one timestamp
+  section and one Info row); changing a value requires a spec amendment.
 - **Real examples:** `src/app/style.rs` (constants + `apply`);
   `src/app/timer_card.rs` (constant-driven hierarchy).
 
@@ -336,10 +356,11 @@ R11–R19):
 - **R14 body order (fixed, top to bottom):** Name singleline editor → Comment multiline
   editor (`INFO_COMMENT_ROWS` rows) → `horizontal_wrapped` row `Save changes` then `Close`
   → inline error row in `ui.visuals().error_fg_color` (when present) → separator +
-  readonly Started / Stopped (stopped only, `-` fallback kept) / Timezone / hourly rate +
-  derived cost (rows absent when no rate) → separator + the COMPLETE Paused/Resumed event
-  list in original order (Started/Stopped have dedicated rows; no truncation, grouping or
-  reversal; exact `No pause/resume events.` when empty). Labels use `labelled_by`; only
+  readonly From / To (To row on stopped cards only, `-` fallback kept) / Timezone /
+  hourly rate + derived cost (rows absent when no rate) → separator + the COMPLETE
+  Paused/Resumed event list in original order (Started/Stopped event kinds have the
+  dedicated From/To rows; no truncation, grouping or reversal; exact
+  `No pause/resume events.` when empty). Labels use `labelled_by`; only
   Name/Comment are editable — in EVERY state, including Stopped.
 - **Explicit debounced Save (draft model):** typing, focus loss and Enter never persist
   (Enter in Comment is a newline); `Save changes` is enabled only while dirty AND the
@@ -349,8 +370,11 @@ R11–R19):
   reloads once and reconciles drafts to canonical trimmed values (blank normalizes to
   `None`, restoring the ISO `display_name()` fallback); failure keeps the window open with
   both raw drafts, shows the full `TimerUpdateError` inline and runs one defensive reload.
-- **Readonly data rules:** all timestamps render via `format_iso_utc` (fixed UTC text, no
-  local-time conversion); the Timezone row is the timer's captured string, never
+- **Readonly data rules:** all timestamps render via `format_human_utc`
+  (`src/time/human_date_time.rs`; `YYYY-MM-DD HH:MM UTC`, seconds truncated, fixed UTC
+  text, no local-time conversion) — the `From:`/`To:` rows and the Paused/Resumed event
+  values; display is human-readable while STORAGE stays ISO (`format_iso_utc`/
+  `parse_iso_utc` untouched); the Timezone row is the timer's captured string, never
   `machine_timezone()`; cost comes from the egui-free `counted_cost` helper at two
   decimals (`Cost: unavailable` on elapsed errors, rows hidden when rate is `None`).
 - **Style:** window size/spacing/rows come only from the four R19 `style.rs` constants;

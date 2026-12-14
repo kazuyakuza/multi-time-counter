@@ -1,21 +1,16 @@
 use crate::domain::UnixSeconds;
-use crate::time::civil_date::civil_date_from_days;
-use crate::time::iso_fields::{fields_are_valid, read_iso_fields, unix_seconds_from_fields};
-use crate::time::{TimeError, SECONDS_PER_DAY, SECONDS_PER_HOUR, SECONDS_PER_MINUTE};
+use crate::time::iso_fields::{
+    fields_are_valid, read_iso_fields, unix_seconds_from_fields, utc_fields_from_unix_seconds,
+};
+use crate::time::TimeError;
 
 /// Formats a timestamp as UTC `YYYY-MM-DDTHH:MM:SSZ`.
 /// The domain does not read the OS timezone; UTC is deterministic.
 pub fn format_iso_utc(timestamp: UnixSeconds) -> String {
-    let seconds = timestamp.value();
-    let days = seconds.div_euclid(SECONDS_PER_DAY);
-    let seconds_of_day = seconds.rem_euclid(SECONDS_PER_DAY);
-    let hour = seconds_of_day / SECONDS_PER_HOUR;
-    let minute = (seconds_of_day % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE;
-    let second = seconds_of_day % SECONDS_PER_MINUTE;
-    let (year, month, day) = civil_date_from_days(days);
+    let fields = utc_fields_from_unix_seconds(timestamp.value());
     format!(
         "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
-        year, month, day, hour, minute, second
+        fields.year, fields.month, fields.day, fields.hour, fields.minute, fields.second
     )
 }
 

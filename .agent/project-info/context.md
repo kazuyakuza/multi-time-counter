@@ -22,6 +22,25 @@ the consolidated 4.5a report, all PENDING); Wave 4 is next.
 
 ## Recent Changes
 
+- Operator feedback Task 2 4.2–4.4 (2026-12-14): card restyle implemented per
+  `20261214-feedback-task2-card-restyle` (human `format_human_utc` display formatter +
+  shared UTC decomposition in `iso_fields`, From/To labels, five Task 2 `style.rs`
+  metrics, right-aligned 28-point lifecycle glyphs in 44-point debounced icon buttons,
+  info-window rows aligned); docs refreshed (conventions §§4/11/12, project-structure,
+  architecture); gate green (`ALL CHECKS PASSED`, exit 0, 231 tests). OP-T2-1..8 are NOT
+  created here: they are recorded as PENDING by the 4.5a frontend-specialist verification
+  report (Task 1 pattern — consolidated report + pending-operator checklist); next is 4.5a.
+- Operator feedback Task 1 4.1a (2026-12-14): created
+  `.kilo/plans/20261214-feedback-task1-window-sizing-frontend-spec.md` with R1–R16 and
+  V1–V25 covering SQLite geometry restore, monitor-last clamping, both orientation
+  formulas, resize guards, clean-exit/crash cadence, tests and operator checks. This
+  was specification-only: no `src/` changes or gate run; next is Task 1 4.1b planning.
+- Operator feedback Task 2 4.1a (2026-12-14): created
+  `.kilo/plans/20261214-feedback-task2-card-restyle-frontend-spec.md` with R1–R20 and
+  V1–V24 covering the 20/16-point name/timestamp hierarchy, From/To human UTC dates,
+  shared std-only time decomposition, right-aligned 28-point lifecycle glyphs in
+  44-point debounced buttons, info-window consistency, tests and OP-T2-1..8 checks.
+  This was specification-only: no `src/` changes or gate run; next is Task 2 4.1b planning.
 - Wave 3 (merged to `main` as `25ec50c`, pushed to `origin main`, branch deleted
   2026-12-13; Tasks 1–5 `[DONE]` in `20261209-todo-5-DONE`): backdating creation
   input; per-timer info window with

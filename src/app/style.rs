@@ -16,12 +16,15 @@
 //! no custom font files. The four derived window-sizing constants added for the
 //! Task 1 operator feedback are pinned by R15 of
 //! `.kilo/plans/20261214-feedback-task1-window-sizing-frontend-spec.md`.
+//! The five Task 2 card-local RichText/button metrics are pinned by R2 of
+//! `.kilo/plans/20261214-feedback-task2-card-restyle-frontend-spec.md`; they are
+//! not new global text styles and `CARD_HEIGHT_ESTIMATE` stays 208.
 
 use eframe::egui;
 
-/// ISO timestamps, empty states and ordinary labels.
+/// Human-readable timestamp rows, empty states and ordinary labels.
 pub const BODY_TEXT_SIZE: f32 = 18.0;
-/// Tab headings and strong timer names.
+/// Tab headings (card names use their own 20-point strong text instead).
 pub const HEADING_TEXT_SIZE: f32 = 24.0;
 /// Tertiary action and tab buttons.
 pub const BUTTON_TEXT_SIZE: f32 = 16.0;
@@ -29,6 +32,17 @@ pub const BUTTON_TEXT_SIZE: f32 = 16.0;
 pub const SMALL_TEXT_SIZE: f32 = 14.0;
 /// App-wide built-in monospace text style.
 pub const MONOSPACE_TEXT_SIZE: f32 = 18.0;
+/// Card timer name: proportional bold text, smaller than Heading (24) — pinned
+/// by R2 of `.kilo/plans/20261214-feedback-task2-card-restyle-frontend-spec.md`.
+pub const TIMER_NAME_TEXT_SIZE: f32 = 20.0;
+/// Card From/To timestamps: smaller than the 20-point card name.
+pub const TIMER_TIMESTAMP_TEXT_SIZE: f32 = 16.0;
+/// Lifecycle glyph RichText size inside the icon buttons.
+pub const ACTION_ICON_TEXT_SIZE: f32 = 28.0;
+/// Square logical-point minimum width and height of each lifecycle icon button.
+pub const ACTION_ICON_BUTTON_SIZE: f32 = 44.0;
+/// Horizontal gap between lifecycle icon buttons.
+pub const ACTION_ICON_SPACING: f32 = 8.0;
 /// Per-card dominant elapsed readout override (32 px, monospaced).
 pub const ELAPSED_TEXT_SIZE: f32 = 32.0;
 /// Gap inside a card between its sections.

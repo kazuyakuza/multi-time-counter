@@ -36,7 +36,12 @@ to stderr with a non-zero exit and no window.
   - `format_hhmmss` renders seconds as HH:MM:SS. `SegmentVisibility` controls the
     optional HH and SS segments; "both hidden" is unrepresentable (`TimeError::BothSegmentsHidden`).
   - `format_iso_utc` / `parse_iso_utc` convert `UnixSeconds` to and from fixed-width ISO
-    UTC text used for storage and display (std only, no date library).
+    UTC text (the storage format; std only, no date library).
+  - `format_human_utc` (`human_date_time.rs`) renders the card/info-window display text
+    `YYYY-MM-DD HH:MM UTC` (seconds truncated, never rounded, UTC rendered explicitly);
+    the Unix-seconds → UTC-fields decomposition is shared with the ISO formatter through
+    the `pub(super)` helper `utc_fields_from_unix_seconds` in `iso_fields.rs` — no
+    duplicate calendar math. Display is human-readable; storage stays ISO.
 - `persistence/` (implemented) — SQLite via `rusqlite` (bundled).
   - `schema.rs`: versioned schema (`SCHEMA_VERSION` = 1) with tables `timers`,
     `timer_events`, `settings`, `checkpoint`; foreign keys enabled per connection.
@@ -63,9 +68,13 @@ to stderr with a non-zero exit and no window.
   — selector row plus Running (heading → the initial-time HH/MM/SS input row → "New timer"
   → single merged active list rendered newest first), read-only History
   (stopped cards) and Settings placeholder (Wave 5); `timer_card.rs` renders one
-  card per stored timer with a visual hierarchy — primary live HH:MM:SS elapsed
-  readout, secondary name heading + ISO timestamps (Started always; Stopped on
-  stopped cards), tertiary state-valid buttons plus the `Info` button in every state (a
+  card per stored timer with a visual hierarchy (restyled by the 20261214 Task 2
+  batch) — primary live HH:MM:SS elapsed readout in the counter row (left) with the
+  state-valid lifecycle glyph buttons ⏸/▶/⏹ right-aligned and vertically centered
+  (28-point glyphs in 44-point min-size icon buttons, 8-point gap, tooltips and
+  accessibility labels), secondary strong 20-point name + separator and 16-point
+  human-UTC `From:`/`To:` timestamps (From always; To on stopped cards, `-`
+  fallback), tertiary full-word `Info` button alone in a bottom row in every state (a
   details entry point, never a lifecycle action) — sized from `style.rs`, the
   single source of text-size/spacing/window-sizing constants whose one-shot
   `apply` runs once in `TempusDeckApp::with_state` (boot, never per frame) and
@@ -89,17 +98,18 @@ to stderr with a non-zero exit and no window.
   per timer via the `BTreeMap` key, each holding a read-only `Timer` snapshot plus raw
   name/comment drafts and an inline save error, snapshots replaced only at action
   boundaries) and the thin renderers `info_window.rs` + `info_window_details.rs` (stable
-  `("timer_info", id)` egui window identity, fixed R14 body order: Name/Comment editors →
-  Save changes/Close row → inline error row → readonly Started/Stopped/Timezone/rate/cost →
-  complete pause/resume event list; in-app floating `egui::Window`, never a second native
+   `("timer_info", id)` egui window identity, fixed R14 body order: Name/Comment editors →
+   Save changes/Close row → inline error row → readonly From/To/Timezone/rate/cost (human
+   UTC via `format_human_utc`; storage stays ISO) → complete pause/resume event list; in-app floating `egui::Window`, never a second native
   viewport); saving is the deferred explicit-Save flow: the renderer queues
   `SaveTimerDetails`, the drain calls `AppState::update_details` with no clock read, on
   success the session adopts the canonical reloaded drafts, on failure the window stays
   open, both raw drafts survive, the full `TimerUpdateError` text shows inline and one
   defensive reload runs; stop/pause/resume while open refresh the snapshot without closing
-  or moving the window. Task 3 visibility is satisfied by the preserved Wave 2 rendering —
-  running cards always show name + start ISO, stopped cards always show the end ISO, and
-  History rows stay fully readonly except name/comment, which are editable only through
+   or moving the window. Task 3 visibility is satisfied by the preserved Wave 2 rendering —
+   running cards always show name + human-UTC start date (`From:`), stopped cards always
+   show the end date (`To:`), and
+   History rows stay fully readonly except name/comment, which are editable only through
    that row's info window (no inline card editors); `style.rs` adds the four info-window
    metrics, the amended `CARD_HEIGHT_ESTIMATE` (208, spec R19) and the four derived
    window-sizing aliases (R15 of the 20261214 Task 1 spec).

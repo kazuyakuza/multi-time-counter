@@ -1,6 +1,6 @@
 use crate::time::civil_date::{
-    days_from_civil, days_in_month, CivilDateParts, FIRST_DAY_OF_MONTH_UNSIGNED, FIRST_MONTH,
-    LAST_MONTH,
+    civil_date_from_days, days_from_civil, days_in_month, CivilDateParts,
+    FIRST_DAY_OF_MONTH_UNSIGNED, FIRST_MONTH, LAST_MONTH,
 };
 use crate::time::{SECONDS_PER_DAY, SECONDS_PER_HOUR, SECONDS_PER_MINUTE};
 
@@ -26,12 +26,12 @@ const DECIMAL_RADIX: i64 = 10;
 const ASCII_ZERO: u8 = b'0';
 
 pub(super) struct IsoFields {
-    year: i64,
-    month: u32,
-    day: u32,
-    hour: i64,
-    minute: i64,
-    second: i64,
+    pub(super) year: i64,
+    pub(super) month: u32,
+    pub(super) day: u32,
+    pub(super) hour: i64,
+    pub(super) minute: i64,
+    pub(super) second: i64,
 }
 
 pub(super) fn read_iso_fields(bytes: &[u8]) -> Option<IsoFields> {
@@ -72,6 +72,23 @@ pub(super) fn unix_seconds_from_fields(fields: &IsoFields) -> i64 {
         + fields.hour * SECONDS_PER_HOUR
         + fields.minute * SECONDS_PER_MINUTE
         + fields.second
+}
+
+pub(super) fn utc_fields_from_unix_seconds(seconds_since_epoch: i64) -> IsoFields {
+    let days = seconds_since_epoch.div_euclid(SECONDS_PER_DAY);
+    let seconds_of_day = seconds_since_epoch.rem_euclid(SECONDS_PER_DAY);
+    let hour = seconds_of_day / SECONDS_PER_HOUR;
+    let minute = (seconds_of_day % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE;
+    let second = seconds_of_day % SECONDS_PER_MINUTE;
+    let (year, month, day) = civil_date_from_days(days);
+    IsoFields {
+        year,
+        month,
+        day,
+        hour,
+        minute,
+        second,
+    }
 }
 
 fn has_valid_layout(bytes: &[u8]) -> bool {
