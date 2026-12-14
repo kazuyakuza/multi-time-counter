@@ -63,12 +63,12 @@ to stderr with a non-zero exit and no window.
   read) operations plus the in-memory `has_running_timers`
   predicate (Tasks 1, 3 and 4); the state keeps a merged
   `active_timers_newest_first` view (running ∪ paused, creation id descending)
-  rebuilt only in `reload_from_db`, so pause/resume never moves a card; tab
-   dispatch in `tabs.rs`
+   rebuilt only in `reload_from_db`, so pause/resume never moves a card; tab
+  dispatch in `tabs.rs`
   — selector row (sole tab title — the three inner tab headings were removed by the
   20261214 Task 3) plus Running (the initial-time HH/MM/SS input row → "New timer"
   → single merged active list rendered newest first), History
-  (stopped cards ordered newest stop first (`stopped_at DESC, id DESC`, selected by a
+  (stopped cards ordered newest stop first — `stopped_at DESC, id DESC`, selected by a
   dedicated stopped-state SQL statement in `statements.rs`; reload-only ordering) and
   Settings placeholder (Wave 5); `timer_card.rs` renders one
   card per stored timer with a visual hierarchy (restyled by the 20261214 Task 2
