@@ -13,10 +13,12 @@ Contents: [Module Map](#module-map-src) · [Data Flow](#data-flow) · [Boundary 
 ## Module Map (src/)
 
 Crate `tempusdeck`. `src/lib.rs` exposes `app`, `domain`, `persistence` and `time`.
-`src/main.rs` is the binary entry point: it boots the app state (data dir → SQLite
-connection → machine timezone) before `eframe::run_native`, then opens the window
-sized to the timer-list content via `TempusDeckApp::with_state`; boot failures
-propagate to stderr with a non-zero exit and no window.
+`src/main.rs` is the binary entry point: it boots the app state (data dir → database
+path → timer connection/repository → settings connection/repository → window-geometry
+store single boot read → machine timezone) before `eframe::run_native`, then opens the
+window at the restored persisted geometry when a valid record exists, otherwise at the
+vertical content-fit fallback, via `TempusDeckApp::with_state`; boot failures propagate
+to stderr with a non-zero exit and no window.
 
 - `domain/` (implemented) — framework-free timer model; imports only `crate::time` and std.
   - `Timer` entity with private fields: name, comment, timezone captured at start,
@@ -98,12 +100,24 @@ propagate to stderr with a non-zero exit and no window.
   or moving the window. Task 3 visibility is satisfied by the preserved Wave 2 rendering —
   running cards always show name + start ISO, stopped cards always show the end ISO, and
   History rows stay fully readonly except name/comment, which are editable only through
-  that row's info window (no inline card editors); `style.rs` adds the four info-window
-  metrics and the amended `CARD_HEIGHT_ESTIMATE` (208, spec R19).
-  `window_sizing.rs` (egui-free) estimates the
-  launch window size from the timer-list content (constants in `style.rs`), and the
-  shell applies a one-shot first-frame fit. Planned: dialogs —
-  exit confirm and crash restore prompt (Wave 4), layout switching (Wave 5).
+   that row's info window (no inline card editors); `style.rs` adds the four info-window
+   metrics, the amended `CARD_HEIGHT_ESTIMATE` (208, spec R19) and the four derived
+   window-sizing aliases (R15 of the 20261214 Task 1 spec).
+   Operator-feedback Task 1 (2026-12-14, branch `feat/operator-feedback-batch`) added
+   `window_geometry.rs` (egui-free `WindowGeometry` value + versioned
+   `v1,<w>,<h>,<x>,<y>` codec stored under settings key `window.geometry`, and
+   `WindowGeometryStore` owning `SettingsRepository`: one boot `get` cached in memory,
+   one `set` on clean exit only) and rewrote `window_sizing.rs` (egui-free
+   `WindowOrientation`, fit DTOs, both orientation content formulas, the resize-guard
+   base minima, the floor-then-monitor-cap-LAST pipeline and `launch_size` — restored
+   size first, vertical content estimate as launch fallback). The shell's one-shot
+   first frame restores the persisted geometry (never content-fitted) or fits content,
+   sends `MinInnerSize` then `InnerSize`, caches every valid viewport snapshot in
+   memory per frame (`capture_geometry_snapshot`, no repaint requests) and writes the
+   last one once from `eframe::App::on_exit` (stderr on failure, crash = no write);
+   `fit_window_to_content` plus the private `orientation` field is the reserved
+   Wave 5 orientation-switch hook. Planned: dialogs —
+   exit confirm and crash restore prompt (Wave 4), layout switching (Wave 5).
 - `settings/` (planned, Wave 5) — the user's settings choices (segment visibility, layout
   orientation, exit behavior, hourly-rate defaults). Segment-visibility validation already
   lives in `time/`.
@@ -118,8 +132,13 @@ propagate to stderr with a non-zero exit and no window.
 3. Crash checkpoint: storage exists (`CheckpointRepository`). The 5-minute save schedule,
    the clean-exit removal and the startup restore prompt are planned (Wave 4).
 4. UI reads in-memory `AppState` lists every frame (immediate mode); button clicks
-   queue `TabAction`s that the shell drains after rendering; frames self-schedule a
+   queue `TabActions` that the shell drains after rendering; frames self-schedule a
    250 ms repaint only while a timer runs and stay input-driven otherwise.
+5. Window geometry: one `settings` `get` at boot (`window.geometry` row through
+   `WindowGeometryStore`, construction is the sole read) drives restore-first launch
+   sizing in `main.rs`/the shell; every frame caches the constrained viewport snapshot
+   in memory; `on_exit` performs the single `set` write on clean shutdown only — a
+   crash never writes, so the last clean-exit record stays the restore source.
 
 ## Boundary Rules
 
@@ -162,12 +181,19 @@ propagate to stderr with a non-zero exit and no window.
   constants — no hard-coded
   sizes in rendering files; `style::apply` mutates only `text_styles` once per app lifetime;
   card hierarchy: primary elapsed readout, secondary name/dates, tertiary buttons.
-- Window sizing rule: `main.rs` sets the launch inner size from
-  `window_sizing::content_size(active, stopped, None)` (constants in `style.rs`,
-  content-derived, frozen by spec R5.2); the shell applies a one-shot clamp on the
-  FIRST `update` via `fit_window_to_content` (read `input.viewport().monitor_size`,
-  send `ViewportCommand::InnerSize(Vec2)`), never re-fitting after user resizes; the
-  unguarded `fit_window_to_content` is the Wave 5 layout-switch hook.
+- Window sizing rule (rewritten by the 20261214 Task 1 batch): user geometry persists —
+  the `window.geometry` settings record (`v1,<w>,<h>,<x>,<y>`, logical points) is read
+  ONCE at boot and written ONCE on clean exit (`on_exit`, stderr on failure); launch
+  restores the persisted inner size + outer position through `window_sizing::launch_size`
+  and falls back to the vertical content estimate only when no valid record exists
+  (constants in `style.rs`, incl. the four R15 aliases); the shell's one-shot first
+  frame constrains the target (orientation floor first, monitor cap LAST — cap wins,
+  read `input.viewport().monitor_size`, no retry on `None`) and sends
+  `ViewportCommand::MinInnerSize` then `InnerSize`; later frames, tab switches and
+  timer actions never auto-resize, so user resizes survive to the next run. The
+  reusable `fit_window_to_content` + `orientation` field is the Wave 5
+  orientation-switch hook (both mode formulas and guards exist and are tested; no
+  switch/UI in Task 1).
 - No per-frame DB reads: repositories are queried only at boot and on `reload_from_db()`
   after state changes or error recovery; frames read in-memory lists only.
 - Clock discipline: one display `now_unix()` per frame, plus one per drained Create/Apply;

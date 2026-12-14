@@ -1,8 +1,10 @@
-//! egui-free application state: timers loaded by state plus the two operations
+//! egui-free application state: timers loaded by state plus the operations
 //! the UI may invoke — `create_timer` (creation IS start) and `apply` (state
 //! transition) and `update_details` (a name/comment-only persisted edit).
-//! All persistence goes through `TimerRepository`; the UI layer never writes
-//! to the database directly. The state also keeps `active_timers_newest_first`,
+//! Timer persistence goes through `TimerRepository`; window geometry persists
+//! through `WindowGeometryStore` (one boot read, one clean-exit write). The UI
+//! layer never writes to the database directly. The state also keeps
+//! `active_timers_newest_first`,
 //! a merged running ∪ paused view ordered by creation id descending, rebuilt
 //! only inside `reload_from_db` so a pause/resume reload can never reorder an
 //! active card, and offers an in-memory by-id lookup across the active and

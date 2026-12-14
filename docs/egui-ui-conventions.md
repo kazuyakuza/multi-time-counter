@@ -135,11 +135,13 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
 
 - State lives in `AppState` (egui-free); UI files are thin renderers and delegators.
 - User actions are queued as `TabAction` and drained by the shell after rendering. The
-  shell `update` order is fixed: one-shot sizing → one display `now_unix()` → cards →
+  shell `update` order is fixed: one-shot sizing (restore-first, §10) → in-memory
+  geometry snapshot capture (§10) → one display `now_unix()` → cards →
   currently open info windows (same frame `now`) → one action drain → running-only repaint.
 - NO direct DB writes from UI code: all writes go through `AppState` → `TimerRepository`.
 - NO per-frame DB reads: DB access only at boot and on `reload_from_db()` after state
-  changes or error recovery; frames read in-memory lists only.
+  changes or error recovery, plus the window-geometry boot `get` and single clean-exit
+  `set` (§10); frames read in-memory lists only.
 - One display `now_unix()` per frame, plus one per drained Create/Apply; OpenInfo/Save read
   no clock; `clock.rs` is the sole `SystemTime::now()` call site.
 - Error policy: operation errors are a no-op plus a defensive `reload_from_db()` in the
@@ -196,35 +198,85 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
 
 ## 10. Window sizing rule
 
-- The window is fit to content on EVERY launch: `main.rs` computes
-  `content_size(active, stopped, None)` before `run_native` for the initial
-  builder size, and the shell applies the monitor-capped value once on the first
-  frame. No manual size is persisted.
-- Formula ownership: `src/app/window_sizing.rs::content_size` (egui-free); all
-  constants live in `src/app/style.rs` and are frozen by spec R5.2 — changing a
-  value requires a spec amendment, never local tuning.
-- Height includes the creation-input row (Wave 3 Task 1): the estimate adds
-  `INITIAL_TIME_INPUT_HEIGHT_ESTIMATE` + `INITIAL_TIME_ACTION_SPACING` (40 pt) to
-  `WINDOW_FIXED_HEIGHT` BEFORE the floor/cap; width, floor and cap order stay
-  unchanged. A future wave adding another persistent control row above the list
-  must account for it in this formula, never recompute the base elsewhere.
-- Order of operations: fit the LARGER of the Running/History lists → floor at
-  (`MIN_WINDOW_WIDTH`, `MIN_WINDOW_HEIGHT`) = (480, 320) → cap by the monitor
-  LAST (the cap wins over the floor: "never larger than the screen").
-- One-shot guard: `TempusDeckApp::size_applied` makes the first-frame fit run
-  exactly once; create/pause/resume/stop/tab switching never auto-resize, so
-  user resizes are never fought.
-- The unguarded `fit_window_to_content(&self, ctx)` helper is the Wave 5
-  vertical↔horizontal layout-switch hook (recompute the fit on switch); a future
-  Wave 5 "keep my size" setting may replace auto-fit (note only, not implemented).
-- Monitor data comes from `ctx.input(|input| input.viewport().monitor_size)`
-  (NOT `screen_rect`/`inner_rect`); the command is
-  `ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::Vec2::new(w, h)))`.
-  A `None` monitor sends the uncapped estimate once; never poll or retry.
-- **Real examples:** `src/main.rs::initial_window_size`;
-  `src/app/tempus_deck_app.rs::apply_initial_window_size_once` +
-  `fit_window_to_content`; `src/app/window_sizing.rs` +
-  `src/app/window_sizing_tests.rs`.
+Task 1 of the 2026-12-14 operator-feedback batch replaced launch-time content
+fitting with persisted-geometry restoration. Authority: R1–R15 of
+`.kilo/plans/20261214-feedback-task1-window-sizing-frontend-spec.md` — every
+value below is a spec-pinned acceptance number, not local tuning.
+
+- **Geometry persistence:** the main window's inner size and outer top-left are
+  stored in the SQLite `settings` table under key `window.geometry` with the
+  atomic versioned value `v1,<inner_width>,<inner_height>,<outer_x>,<outer_y>`
+  (logical egui points; `src/app/window_geometry.rs`). An invalid record
+  (wrong version/field count, non-numeric or non-finite field, non-positive
+  inner size) rejects the WHOLE value and falls back silently; zero/negative
+  outer x/y are valid. Cadence: one `get` at boot (the store's construction is
+  the sole read; later reads hit the cache) and one `set` on clean exit only —
+  zero per-frame DB access. A crash writes nothing: the last clean-exit record
+  stays the restore source; a failing exit write logs to stderr and shutdown
+  continues.
+- **Restore-first launch:** `main.rs::initial_window_size` calls
+  `window_sizing::launch_size` — a valid restored inner size wins over the
+  timer count; the vertical content estimate is only the no-valid-record
+  fallback (floored, uncapped — no monitor is known before the window
+  exists). The builder sets `.with_clamp_size_to_monitor_size(true)` and adds
+  `.with_position(outer_x, outer_y)` only when a valid record exists
+  (platform default otherwise). Never set `min_inner_size` on the builder —
+  it could defeat the first-frame tiny-screen cap.
+- **One-shot first frame:** `TempusDeckApp::apply_initial_window_size_once`
+  (`size_applied` guard) runs exactly one sizing pass: the restore path
+  (`apply_restored_size_once`) constrains the restored inner size and never
+  calls the content fit; the fallback path calls `fit_window_to_content`.
+  Each pass sends `ViewportCommand::MinInnerSize(effective_minimum)` first,
+  then `ViewportCommand::InnerSize(target)`. Later frames, tab switches and
+  create/pause/resume/stop actions never auto-resize — user resizes are kept.
+- **Floor then cap order:** size from the LARGER list (N = max(active,
+  stopped)) → floor at the orientation base minimum → cap by the monitor LAST
+  (the cap wins over the floor, even on a screen below the normal minimum);
+  monitor `None` sends the uncapped value once, never polled or retried.
+  Monitor data comes from `ctx.input(|i| i.viewport().monitor_size)` (NOT
+  `screen_rect`/`inner_rect`).
+- **Mode formulas (`window_sizing.rs`, egui-free; all constants in
+  `style.rs`):**
+  - Vertical: width = `CARD_WIDTH_TARGET + WINDOW_HORIZONTAL_CHROME` (560);
+    height = `WINDOW_VERTICAL_CHROME` (184) + stacked card heights
+    (`CARD_HEIGHT_ESTIMATE` each, `CARD_SPACING` gaps; zero cards →
+    `EMPTY_LIST_HEIGHT`). Frozen: empty (560,320), one (560,392), two
+    (560,612), five (560,1272), 100 uncapped (560,22172).
+  - Horizontal: width = `WINDOW_HORIZONTAL_CHROME` + row width (zero cards →
+    `EMPTY_LIST_WIDTH`); height = `CARD_HEIGHT_ESTIMATE +
+    WINDOW_VERTICAL_CHROME` (392) — independent of timer count. Frozen:
+    empty/one (560,392), two (1092,392), three (1624,392), 100 uncapped
+    (53228,392).
+- **Resize guards (orientation base minima):** vertical
+  `(max(MIN_WINDOW_WIDTH, VERTICAL_MIN_WINDOW_WIDTH), MIN_WINDOW_HEIGHT)` =
+  (520, 320) — inner width never below one card; horizontal
+  `(MIN_WINDOW_WIDTH, max(MIN_WINDOW_HEIGHT, HORIZONTAL_MIN_WINDOW_HEIGHT))` =
+  (480, 320) — the card-height guard (208) stays encoded while the general
+  320 floor wins numerically. The effective native minimum sent to egui is
+  the base minimum capped by the known monitor.
+- **Geometry capture + exit write:** every `update` runs
+  `capture_geometry_snapshot` — O(1) in-memory caching of the latest valid
+  viewport geometry, inner size constrained BEFORE caching so a close right
+  after frame one cannot persist a pre-clamp oversize value; invalid or
+  absent rectangles keep the prior snapshot; no repaint is requested.
+  `eframe::App::on_exit` (eframe 0.31.1 signature
+  `fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>)`) writes that
+  cached snapshot once; no snapshot means no write.
+- **Wave 5 hook:** `fit_window_to_content` (orientation-dispatched) plus the
+  shell's private `orientation: WindowOrientation` field (always `Vertical`
+  in Task 1 — no switch, no UI control, no persistence of orientation) are
+  the reserved orientation-switch path; Wave 5 sets the orientation before
+  calling the reusable fit.
+- **Derived `style.rs` constants (pinned by spec R15, aliases only — never
+  independently tuned):** `WINDOW_VERTICAL_CHROME` 184, `EMPTY_LIST_WIDTH`
+  520, `VERTICAL_MIN_WINDOW_WIDTH` 520, `HORIZONTAL_MIN_WINDOW_HEIGHT` 208.
+- **Real examples:** `src/app/window_geometry.rs` +
+  `src/app/window_geometry_tests.rs` (codec, validation, store cadence);
+  `src/app/window_sizing.rs` + `src/app/window_sizing_tests.rs` (formulas,
+  minima, floor/cap); `src/main.rs::boot_app_state` / `initial_window_size`;
+  `src/app/tempus_deck_app.rs::apply_initial_window_size_once` /
+  `apply_restored_size_once` / `fit_window_to_content` /
+  `capture_geometry_snapshot` / `on_exit`.
 
 ## 11. Style policy (`style.rs`)
 
@@ -239,7 +291,9 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   (`CARD_WIDTH_TARGET` 520, `WINDOW_HORIZONTAL_CHROME` 40, `CARD_HEIGHT_ESTIMATE`
   208 — amended from 176 by spec R19 for the always-present Stopped-card Info row,
   `WINDOW_FIXED_HEIGHT` 144, `EMPTY_LIST_HEIGHT` 48, `MIN_WINDOW_WIDTH` 480,
-  `MIN_WINDOW_HEIGHT` 320).
+  `MIN_WINDOW_HEIGHT` 320, and the four Task 1 derived aliases
+  `WINDOW_VERTICAL_CHROME` 184, `EMPTY_LIST_WIDTH` 520, `VERTICAL_MIN_WINDOW_WIDTH`
+  520, `HORIZONTAL_MIN_WINDOW_HEIGHT` 208).
 - Rendering files import these constants via `super::style`; no hard-coded sizes
   in `tabs.rs`/`timer_card.rs`/`tempus_deck_app.rs` (no magic numbers).
 - `style::apply(ctx)` mutates ONLY `style.text_styles` through `ctx.style_mut`,
@@ -251,7 +305,9 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
 - The values are frozen by the "Wave 2 Follow-up Revision" (R2.1, R5.2) of
   `.kilo/plans/20261209-wave2-app-shell-tabs-frontend-spec.md`; the info-window metrics
   and the `CARD_HEIGHT_ESTIMATE` amendment are pinned by R19 of
-  `.kilo/plans/20261213-wave3-tasks23-info-window-frontend-spec.md`; changing a value
+  `.kilo/plans/20261213-wave3-tasks23-info-window-frontend-spec.md`; the four derived
+  window-sizing aliases are pinned by R15 of
+  `.kilo/plans/20261214-feedback-task1-window-sizing-frontend-spec.md`; changing a value
   requires a spec amendment.
 - **Real examples:** `src/app/style.rs` (constants + `apply`);
   `src/app/timer_card.rs` (constant-driven hierarchy).
