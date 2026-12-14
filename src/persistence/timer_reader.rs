@@ -3,7 +3,8 @@
 use rusqlite::{params, Connection, OptionalExtension, Row};
 
 use super::statements::{
-    SELECT_EVENTS_BY_TIMER_SQL, SELECT_TIMER_BY_ID_SQL, SELECT_TIMER_IDS_BY_STATE_SQL,
+    SELECT_EVENTS_BY_TIMER_SQL, SELECT_STOPPED_TIMER_IDS_BY_STATE_SQL, SELECT_TIMER_BY_ID_SQL,
+    SELECT_TIMER_IDS_BY_STATE_SQL,
 };
 use super::storage_codes::{
     decode_kind, decode_optional_timestamp, decode_state, decode_timestamp, encode_state,
@@ -46,8 +47,12 @@ pub(super) fn load_timer_ids_by_state(
     connection: &Connection,
     state: TimerState,
 ) -> Result<Vec<i64>, StorageError> {
+    let timer_ids_sql = match state {
+        TimerState::Stopped => SELECT_STOPPED_TIMER_IDS_BY_STATE_SQL,
+        TimerState::Running | TimerState::Paused => SELECT_TIMER_IDS_BY_STATE_SQL,
+    };
     let mut statement = connection
-        .prepare(SELECT_TIMER_IDS_BY_STATE_SQL)
+        .prepare(timer_ids_sql)
         .map_err(StorageError::from_rusqlite)?;
     let rows = statement
         .query_map(params![encode_state(state)], |row| row.get::<_, i64>(0))

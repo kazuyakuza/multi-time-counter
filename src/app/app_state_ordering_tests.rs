@@ -1,14 +1,22 @@
-//! `AppState` merged-list ordering tests (compiled via `#[path]` from
-//! `app_state.rs`).
+//! `AppState` ordering tests for the active merged list and the History
+//! newest-first list (compiled via `#[path]` from `app_state.rs`).
 
 use super::test_helpers::{in_memory_repository, sources, zero_segments};
 use super::*;
 use crate::domain::TimerAction;
-use crate::persistence::TimerTransition;
+use crate::persistence::{TimerDetailsUpdate, TimerTransition};
 
 fn active_ids(state: &AppState) -> Vec<i64> {
     state
         .active_timers_newest_first()
+        .iter()
+        .map(|stored_timer| stored_timer.id())
+        .collect()
+}
+
+fn stopped_ids(state: &AppState) -> Vec<i64> {
+    state
+        .stopped_timers()
         .iter()
         .map(|stored_timer| stored_timer.id())
         .collect()
@@ -106,4 +114,43 @@ fn active_list_is_empty_without_active_timers() {
     stop(&mut state, timer_id, UnixSeconds::new(1_700_000_100));
     assert!(state.active_timers_newest_first().is_empty());
     assert_eq!(state.stopped_timers().len(), 1);
+}
+
+#[test]
+fn history_list_sorts_out_of_order_stops_by_stop_timestamp() {
+    let (mut state, a_id, b_id, c_id) = three_timer_state();
+    stop(&mut state, b_id, UnixSeconds::new(1_700_000_200));
+    assert_eq!(stopped_ids(&state), vec![b_id]);
+    stop(&mut state, a_id, UnixSeconds::new(1_700_000_300));
+    assert_eq!(stopped_ids(&state), vec![a_id, b_id]);
+    stop(&mut state, c_id, UnixSeconds::new(1_700_000_100));
+    assert_eq!(stopped_ids(&state), vec![a_id, b_id, c_id]);
+}
+
+#[test]
+fn history_list_breaks_equal_stop_timestamps_by_id_descending() {
+    let (mut state, a_id, b_id, c_id) = three_timer_state();
+    stop(&mut state, a_id, UnixSeconds::new(1_700_000_100));
+    stop(&mut state, b_id, UnixSeconds::new(1_700_000_100));
+    stop(&mut state, c_id, UnixSeconds::new(1_700_000_100));
+    assert_eq!(stopped_ids(&state), vec![c_id, b_id, a_id]);
+}
+
+#[test]
+fn history_list_order_survives_pause_resume_and_details_reloads() {
+    let (mut state, a_id, b_id, c_id) = three_timer_state();
+    stop(&mut state, b_id, UnixSeconds::new(1_700_000_100));
+    stop(&mut state, a_id, UnixSeconds::new(1_700_000_200));
+    assert_eq!(stopped_ids(&state), vec![a_id, b_id]);
+    pause(&mut state, c_id, UnixSeconds::new(1_700_000_300));
+    resume(&mut state, c_id, UnixSeconds::new(1_700_000_400));
+    assert_eq!(stopped_ids(&state), vec![a_id, b_id]);
+    state
+        .update_details(TimerDetailsUpdate {
+            timer_id: a_id,
+            name: "Renamed A".into(),
+            comment: "Updated comment".into(),
+        })
+        .unwrap();
+    assert_eq!(stopped_ids(&state), vec![a_id, b_id]);
 }

@@ -29,12 +29,12 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
 - Tabs live in `src/app/tabs.rs`: a `Tab` enum (`Running`, `History`, `Settings`) with
   labels single-sourced from `Tab::label()` — never duplicate label strings.
 - Render the selector row OUTSIDE any scroll region so it stays reachable on long lists.
-- Tab content shape: a heading, optional creation controls (Running: the initial-time
-  input row above the "New timer" button), then a vertical `egui::ScrollArea` list.
-  Keep headings and creation controls outside the scroll region; put only the dynamic
-  rows inside.
+- Tab content shape: optional creation controls (Running: the initial-time input row
+  above the "New timer" button), then a vertical `egui::ScrollArea` list. No inner tab
+  headings: the selector row is the sole tab title (20261214 Task 3). Keep creation
+  controls outside the scroll region; put only the dynamic rows inside.
 - **Initial-time (backdating) input (Wave 3 Task 1):** on Running only, one
-  `ui.horizontal_wrapped` row sits between the heading and "New timer", OUTSIDE the card
+  `ui.horizontal_wrapped` row sits above "New timer", OUTSIDE the card
   `ScrollArea`: `Initial time:` (Body) then `HH`/`MM`/`SS` labels and `:` separators
   (Monospace), each with a `DragValue` editor. Default is `00:00:00`; HH is `0..=u32::MAX`
   (no day rollover), MM/SS clamp to `0..=59` (no carry into the next segment). The draft
@@ -52,10 +52,13 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   never its position; the merged list is rebuilt ONLY inside
   `AppState::reload_from_db` (boot, create, apply, defensive error reload) —
   never per frame, never in `tabs.rs`. Stop removes the id from the active list
-  and it reappears in History (ascending id, unchanged order).
+  and it reappears in History ordered newest stop first (`stopped_at DESC, id DESC`
+  ties broken by id descending; reload-only rebuild — never per frame —
+  20261214 Task 3).
 - **Real examples:** `src/app/tabs.rs` — `Tab::label` (single-sourced labels),
   `TabView::show` + `show_selector_row` (selector outside the scroll region),
-  `render_running_tab` / `render_history_tab` (heading → creation controls → `ScrollArea`),
+  `render_running_tab` / `render_history_tab` (creation controls → `ScrollArea` for
+  Running; `ScrollArea` directly after the selector separator for History),
   `show_creation_controls` / `show_new_timer_button` and `src/app/initial_time_input.rs`
   (the initial-time row).
 

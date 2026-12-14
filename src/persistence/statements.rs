@@ -16,6 +16,9 @@ pub(super) const SELECT_TIMER_BY_ID_SQL: &str = "SELECT name, comment, state, cr
 pub(super) const SELECT_TIMER_IDS_BY_STATE_SQL: &str =
     "SELECT id FROM timers WHERE state = ?1 ORDER BY id";
 
+pub(super) const SELECT_STOPPED_TIMER_IDS_BY_STATE_SQL: &str =
+    "SELECT id FROM timers WHERE state = ?1 ORDER BY stopped_at DESC, id DESC";
+
 pub(super) const SELECT_EVENTS_BY_TIMER_SQL: &str =
     "SELECT event_type, occurred_at FROM timer_events WHERE timer_id = ?1 ORDER BY sequence_number";
 

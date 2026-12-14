@@ -22,6 +22,25 @@ the consolidated 4.5a report, all PENDING); Wave 4 is next.
 
 ## Recent Changes
 
+- Operator feedback Task 3 4.2–4.4 (2026-12-14): double titles removed and History
+  newest-first implemented per `20261214-feedback-task3-titles-history-order` (three
+  inner `ui.heading` calls deleted in `tabs.rs` — the selector row is the sole tab
+  title; dedicated `SELECT_STOPPED_TIMER_IDS_BY_STATE_SQL`
+  (`ORDER BY stopped_at DESC, id DESC`) selected only for `TimerState::Stopped` in
+  `timer_reader.rs` so History rebuilds reload-only with no `app_state.rs`
+  production edit; three new stop-timestamp/tie/reload-stability ordering tests in
+  `app_state_ordering_tests.rs`); docs refreshed (conventions §3, project-structure,
+  architecture); gate green (`ALL CHECKS PASSED`, exit 0, 234 tests). OP-T3-1..5
+  stay PENDING for the operator Windows GUI pass (container success is never GUI
+  evidence). The uncommitted 4.1a spec entry below stays in this file; both land
+  with this task's commit, plan/spec artifacts are committed at the 4.6 step.
+- Operator feedback Task 3 4.1a (2026-12-14): created
+  `.kilo/plans/20261214-feedback-task3-titles-history-order-frontend-spec.md` with
+  R1–R13, V1–V18 and OP-T3-1..5 covering removal of the three inner tab headings,
+  dedicated stopped-query SQL ordering by `stopped_at DESC, id DESC`, reload-only
+  History rebuilds, three out-of-order/tie/reload-stability tests and the 198-line
+  `app_state.rs` no-production-edit budget. This was specification-only: no `src/`
+  changes or gate run; next is Task 3 4.1b planning.
 - Operator feedback Task 2 4.2–4.4 (2026-12-14): card restyle implemented per
   `20261214-feedback-task2-card-restyle` (human `format_human_utc` display formatter +
   shared UTC decomposition in `iso_fields`, From/To labels, five Task 2 `style.rs`

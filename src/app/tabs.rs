@@ -90,7 +90,6 @@ impl<'a> TabView<'a> {
     }
 
     fn render_running_tab(&mut self, ui: &mut egui::Ui) {
-        ui.heading(Tab::Running.label());
         self.show_creation_controls(ui);
         egui::ScrollArea::vertical().show(ui, |scroll_ui| {
             self.render_active_cards(scroll_ui);
@@ -142,7 +141,6 @@ impl<'a> TabView<'a> {
     }
 
     fn render_history_tab(&mut self, ui: &mut egui::Ui) {
-        ui.heading(Tab::History.label());
         egui::ScrollArea::vertical().show(ui, |scroll_ui| {
             if self.app_state.stopped_timers().is_empty() {
                 scroll_ui.label("No stopped timers.");
@@ -153,7 +151,6 @@ impl<'a> TabView<'a> {
     }
 
     fn render_settings_tab(&self, ui: &mut egui::Ui) {
-        ui.heading(Tab::Settings.label());
         ui.label("Settings (implemented in Wave 5).");
     }
 }
