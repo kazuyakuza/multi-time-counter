@@ -18,8 +18,11 @@ use crate::persistence::{
     TimerUpdateError,
 };
 
+use super::window_geometry::{WindowGeometry, WindowGeometryStore};
+
 pub struct AppState {
     repository: TimerRepository,
+    window_geometry_store: WindowGeometryStore,
     machine_timezone: String,
     database_path: PathBuf,
     running_timers: Vec<StoredTimer>,
@@ -31,6 +34,7 @@ pub struct AppState {
 /// DTO exception to the max-args rule (same precedent as `TimerStartRequest`).
 pub struct AppStateSources {
     pub repository: TimerRepository,
+    pub window_geometry_store: WindowGeometryStore,
     pub machine_timezone: String,
     pub database_path: PathBuf,
 }
@@ -39,6 +43,7 @@ impl AppState {
     pub fn new(sources: AppStateSources) -> Result<Self, StorageError> {
         let mut state = Self {
             repository: sources.repository,
+            window_geometry_store: sources.window_geometry_store,
             machine_timezone: sources.machine_timezone,
             database_path: sources.database_path,
             running_timers: Vec::new(),
@@ -88,6 +93,19 @@ impl AppState {
 
     pub fn database_path(&self) -> &Path {
         &self.database_path
+    }
+
+    /// Cached restored geometry from the boot read; by-value copy, never a DB read.
+    pub fn restored_window_geometry(&self) -> Option<WindowGeometry> {
+        self.window_geometry_store.restored()
+    }
+
+    /// Crate-visible save for the shell's clean-exit write (one `set` call).
+    pub(crate) fn save_window_geometry(
+        &mut self,
+        geometry: WindowGeometry,
+    ) -> Result<(), StorageError> {
+        self.window_geometry_store.save(geometry)
     }
 
     /// `true` while at least one loaded timer is in `Running` state; drives the

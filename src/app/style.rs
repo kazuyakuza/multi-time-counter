@@ -13,7 +13,9 @@
 //! `INFO_WINDOW_DEFAULT_HEIGHT`, `INFO_WINDOW_SECTION_SPACING`,
 //! `INFO_COMMENT_ROWS`) and the amended `CARD_HEIGHT_ESTIMATE` (208), all
 //! pinned by spec R19. Default egui font families and theme/colors are kept;
-//! no custom font files.
+//! no custom font files. The four derived window-sizing constants added for the
+//! Task 1 operator feedback are pinned by R15 of
+//! `.kilo/plans/20261214-feedback-task1-window-sizing-frontend-spec.md`.
 
 use eframe::egui;
 
@@ -53,6 +55,16 @@ pub const EMPTY_LIST_HEIGHT: f32 = 48.0;
 pub const MIN_WINDOW_WIDTH: f32 = 480.0;
 /// Launch window height floor.
 pub const MIN_WINDOW_HEIGHT: f32 = 320.0;
+/// Shared fixed non-list vertical allowance for the fit estimates
+/// (refactors the existing vertical sum; the value is unchanged).
+pub const WINDOW_VERTICAL_CHROME: f32 =
+    WINDOW_FIXED_HEIGHT + INITIAL_TIME_INPUT_HEIGHT_ESTIMATE + INITIAL_TIME_ACTION_SPACING;
+/// Horizontal empty-state row allowance (reuses the card width target).
+pub const EMPTY_LIST_WIDTH: f32 = CARD_WIDTH_TARGET;
+/// Vertical-mode resize guard: inner width is never below one card width.
+pub const VERTICAL_MIN_WINDOW_WIDTH: f32 = CARD_WIDTH_TARGET;
+/// Horizontal-mode resize guard: inner height is never below one card height.
+pub const HORIZONTAL_MIN_WINDOW_HEIGHT: f32 = CARD_HEIGHT_ESTIMATE;
 /// Initial logical-point width of each floating info window.
 pub const INFO_WINDOW_DEFAULT_WIDTH: f32 = 420.0;
 /// Initial logical-point height; long content uses vertical scrolling.

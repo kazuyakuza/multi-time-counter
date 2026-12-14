@@ -6,7 +6,8 @@
 //! (`info_window_state`), the info-window renderer (`info_window`), its extracted
 //! readonly-details renderer (`info_window_details`), the extracted post-render
 //! action dispatcher (`action_drain`), the visual policy (`style`), the
-//! window-size estimator (`window_sizing`), and the clock and data-dir helpers.
+//! persisted window geometry store (`window_geometry`), the window-size
+//! estimator (`window_sizing`), and the clock and data-dir helpers.
 //! Module map: `.agent/project-info/architecture.md`. Product scope:
 //! `.agent/project-info/brief.md`.
 
@@ -25,6 +26,7 @@ mod style;
 mod tabs;
 mod tempus_deck_app;
 mod timer_card;
+mod window_geometry;
 mod window_sizing;
 
 pub use app_state::{AppState, AppStateSources};
@@ -32,4 +34,5 @@ pub use boot_error::BootError;
 pub use clock::now_unix;
 pub use data_dir::{boot_data_dir, DATABASE_FILE_NAME};
 pub use tempus_deck_app::TempusDeckApp;
-pub use window_sizing::content_size;
+pub use window_geometry::{WindowGeometry, WindowGeometryStore};
+pub use window_sizing::{launch_size, LaunchInput, TimerCounts};

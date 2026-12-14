@@ -1,7 +1,5 @@
-//! The eframe application shell: `with_state` receives the preloaded app
-//! state (boot wiring lives in `main.rs`); `update` renders tabs, renders all
-//! currently open info windows with the frame's `now`, drains deferred actions
-//! through `action_drain`, and schedules repaint-on-tick while timers run (D5).
+//! The eframe application shell: `with_state` receives the preloaded app state;
+//! `update` renders tabs and info windows, drains actions and schedules ticks.
 
 use std::time::Duration;
 
@@ -16,7 +14,10 @@ use super::info_window_state::InfoWindows;
 use super::initial_time_draft::InitialTimeDraft;
 use super::style;
 use super::tabs::{Tab, TabAction, TabView};
-use super::window_sizing;
+use super::window_geometry::WindowGeometry;
+use super::window_sizing::{
+    constrain_size, content_size, minimum_size, SizeConstraints, TimerCounts, WindowOrientation,
+};
 use crate::domain::UnixSeconds;
 
 /// Repaint cadence while any timer runs: ~4 Hz ticking (global decision D5).
@@ -29,11 +30,11 @@ pub struct TempusDeckApp {
     initial_time_draft: InitialTimeDraft,
     info_windows: InfoWindows,
     size_applied: bool,
+    orientation: WindowOrientation,
+    latest_geometry: Option<WindowGeometry>,
 }
 
 impl TempusDeckApp {
-    /// Sole construction path: receives the app state preloaded by
-    /// `main.rs` before `run_native`; applies the app-wide style once.
     pub fn with_state(creation_context: &eframe::CreationContext<'_>, app_state: AppState) -> Self {
         style::apply(&creation_context.egui_ctx);
         Self {
@@ -43,39 +44,86 @@ impl TempusDeckApp {
             initial_time_draft: InitialTimeDraft::default(),
             info_windows: InfoWindows::default(),
             size_applied: false,
+            orientation: WindowOrientation::Vertical,
+            latest_geometry: None,
         }
     }
 
-    /// Launch-only one-shot guard: the fit runs exactly once, on the first
-    /// `update`, before any panel rendering. Later frames, tab switches and
-    /// actions never auto-resize, so user resizes are never fought.
+    /// Launch-only one-shot sizing: restore if valid, else content fit.
     fn apply_initial_window_size_once(&mut self, ctx: &egui::Context) {
         if self.size_applied {
             return;
         }
         self.size_applied = true;
-        self.fit_window_to_content(ctx);
+        if let Some(geometry) = self.app_state.restored_window_geometry() {
+            self.apply_restored_size_once(ctx, geometry);
+        } else {
+            self.fit_window_to_content(ctx);
+        }
     }
 
-    /// Reusable fit-to-content resize (the Wave 5 hook): caps the content
-    /// estimate by the monitor size when known and issues exactly one
-    /// `InnerSize` command. A missing monitor size sends the uncapped
-    /// estimate once; it is never polled or retried.
+    fn apply_restored_size_once(&self, ctx: &egui::Context, geometry: WindowGeometry) {
+        let target = constrain_size(geometry.inner_size(), self.current_constraints(ctx));
+        self.send_constrained_size(ctx, target);
+    }
+
+    /// Reusable Wave 5 fit hook: dispatch by orientation, send min then target.
     fn fit_window_to_content(&self, ctx: &egui::Context) {
-        let monitor_size = ctx.input(|input| input.viewport().monitor_size);
-        let screen = monitor_size.map(|size| (size.x, size.y));
-        let (width, height) = window_sizing::content_size(
-            self.app_state.active_timers_newest_first().len(),
-            self.app_state.stopped_timers().len(),
-            screen,
+        let target = constrain_size(
+            content_size(self.orientation, self.timer_counts()),
+            self.current_constraints(ctx),
         );
+        self.send_constrained_size(ctx, target);
+    }
+
+    fn current_constraints(&self, ctx: &egui::Context) -> SizeConstraints {
+        SizeConstraints {
+            orientation: self.orientation,
+            screen: monitor_screen(ctx),
+        }
+    }
+
+    fn send_constrained_size(&self, ctx: &egui::Context, target: (f32, f32)) {
+        let minimum = minimum_size(self.current_constraints(ctx));
+        ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(egui::Vec2::new(
+            minimum.0, minimum.1,
+        )));
         ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::Vec2::new(
-            width, height,
+            target.0, target.1,
         )));
     }
 
-    /// Drains deferred actions through the extracted egui-free dispatcher
-    /// (create/apply semantics unchanged; OpenInfo/SaveTimerDetails added).
+    fn timer_counts(&self) -> TimerCounts {
+        TimerCounts {
+            active: self.app_state.active_timers_newest_first().len(),
+            stopped: self.app_state.stopped_timers().len(),
+        }
+    }
+
+    /// Caches constrained valid geometry; invalid frames keep the prior snapshot (R14).
+    fn capture_geometry_snapshot(&mut self, ctx: &egui::Context) {
+        let (inner_rect, outer_rect, monitor_size) = ctx.input(|input| {
+            let viewport = input.viewport();
+            (
+                viewport.inner_rect,
+                viewport.outer_rect,
+                viewport.monitor_size,
+            )
+        });
+        if let (Some(inner_rect), Some(outer_rect)) = (inner_rect, outer_rect) {
+            let inner_size = (inner_rect.size().x, inner_rect.size().y);
+            let outer_position = (outer_rect.min.x, outer_rect.min.y);
+            let constraints = SizeConstraints {
+                orientation: self.orientation,
+                screen: monitor_size.map(|size| (size.x, size.y)),
+            };
+            let constrained_inner = constrain_size(inner_size, constraints);
+            if let Some(geometry) = WindowGeometry::new(constrained_inner, outer_position) {
+                self.latest_geometry = Some(geometry);
+            }
+        }
+    }
+
     fn drain_actions(&mut self, actions: Vec<TabAction>) {
         let mut drain = ActionDrain {
             app_state: &mut self.app_state,
@@ -85,9 +133,6 @@ impl TempusDeckApp {
         drain.drain(actions);
     }
 
-    /// Renders all currently open info windows with the same frame `now`
-    /// (R18 order: cards → windows → drain → repaint) and removes sessions
-    /// closed via the titlebar control or the Close button.
     fn show_info_windows(
         &mut self,
         ctx: &egui::Context,
@@ -104,9 +149,16 @@ impl TempusDeckApp {
     }
 }
 
+/// Monitor size in logical points from the viewport input (spec R8).
+fn monitor_screen(ctx: &egui::Context) -> Option<(f32, f32)> {
+    ctx.input(|input| input.viewport().monitor_size)
+        .map(|size| (size.x, size.y))
+}
+
 impl eframe::App for TempusDeckApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.apply_initial_window_size_once(ctx);
+        self.capture_geometry_snapshot(ctx);
         let mut actions = Vec::new();
         let now = now_unix();
         egui::CentralPanel::default().show(ctx, |ui| {
@@ -134,6 +186,15 @@ impl eframe::App for TempusDeckApp {
         // cadence is what makes debounce re-enable observable without user input.
         if self.app_state.has_running_timers() {
             ctx.request_repaint_after(Duration::from_millis(TICK_INTERVAL_MS));
+        }
+    }
+
+    /// Clean-exit write of one cached snapshot; errors go to stderr.
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        if let Some(geometry) = self.latest_geometry {
+            if let Err(error) = self.app_state.save_window_geometry(geometry) {
+                eprintln!("Failed to save window geometry: {error}");
+            }
         }
     }
 }
