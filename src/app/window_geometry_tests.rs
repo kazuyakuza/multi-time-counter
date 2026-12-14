@@ -1,3 +1,4 @@
+use super::super::window_sizing::{launch_size, LaunchInput, TimerCounts};
 use super::*;
 use crate::persistence::SettingsRepository;
 use rusqlite::Connection;
@@ -84,4 +85,20 @@ fn store_reads_are_cached_after_construction() {
     let mut store = WindowGeometryStore::new(settings).unwrap();
     store.repository.set(GEOMETRY_KEY, "v1,10,10,0,0").unwrap();
     assert_eq!(store.restored(), Some(geometry));
+}
+
+#[test]
+fn invalid_stored_record_uses_vertical_launch_fallback() {
+    let mut settings = in_memory_settings();
+    settings.set(GEOMETRY_KEY, "v1,NaN,480,-120,80").unwrap();
+    let store = WindowGeometryStore::new(settings).unwrap();
+    let input = LaunchInput {
+        restored_inner_size: store.restored().map(|geometry| geometry.inner_size()),
+        counts: TimerCounts {
+            active: 0,
+            stopped: 0,
+        },
+    };
+    assert_eq!(store.restored(), None);
+    assert_eq!(launch_size(input), (560.0, 320.0));
 }

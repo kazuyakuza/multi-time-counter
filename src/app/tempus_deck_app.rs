@@ -54,12 +54,12 @@ impl TempusDeckApp {
         if self.size_applied {
             return;
         }
-        self.size_applied = true;
         if let Some(geometry) = self.app_state.restored_window_geometry() {
             self.apply_restored_size_once(ctx, geometry);
         } else {
             self.fit_window_to_content(ctx);
         }
+        self.size_applied = true;
     }
 
     fn apply_restored_size_once(&self, ctx: &egui::Context, geometry: WindowGeometry) {
