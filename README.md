@@ -189,7 +189,7 @@ implementation is not started. The path to MVP is defined as one TODO file per w
 | 5 | `20261209-todo-7-wave5-settings-hourly-rate.md` | Settings tab + hourly rate mode + layout |
 | 6 | `20261209-todo-8-wave6-release-packaging.md` | Windows .exe cross-build, zip packaging, MVP v1.0.0 |
 
-Post-MVP (deferred): system tray icon, CSV export, history search/filtering/deletion.
+Post-MVP (deferred): see the roadmap in [`docs/FUTURE-FEATURES.md`](docs/FUTURE-FEATURES.md).
 
 The [`CHANGELOG.md`](CHANGELOG.md) stays empty until the working MVP (v1.0.0) is
 delivered; entries are added only after that milestone.

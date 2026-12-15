@@ -6,7 +6,10 @@
 
 - **GUI framework**: [egui](https://github.com/emilk/egui) (pure Rust, immediate mode) — single native executable, no web stack.
 - **Target platform**: Windows desktop only (v1).
-- **Persistence**: local database (SQLite via `rusqlite` or equivalent) for timers and settings. No cloud, no accounts, no sync.
+- **Persistence**: local database (SQLite via `rusqlite` or equivalent) for timers
+  and settings; settings are ALSO saved in a portable settings file stored next
+  to the executable (Wave 5 decides the mechanism: file name/format and
+  precedence vs the database). No cloud, no accounts, no sync.
 
 ## Problem Statement
 
@@ -39,7 +42,11 @@ Users who bill by the hour (freelancers, consultants, etc.) need to track severa
 Three main tabs:
 
 1. **Running timers list** — timers not yet stopped (running and paused states).
-2. **History timers list** — stopped timers. Read-only (deletion, search and filtering are future features).
+2. **History timers list** — stopped timers. A user may remove timers from the
+   list for the current session (they go to a session temp table) and restore
+   them with a **Restore** button; the database rows are never deleted. Search
+   and filtering remain future features (see
+   [`docs/FUTURE-FEATURES.md`](../../docs/FUTURE-FEATURES.md)).
 3. **Settings**.
 
 ### Time Display Setting
@@ -88,9 +95,10 @@ Three main tabs:
 
 ## Future Features (Deferred — to define later)
 
-- Status icon in the Windows system tray (notification area).
-- Download/export a summary in CSV.
-- History search/filtering and deletion.
+Deferred to post-MVP and tracked in the repository roadmap file
+[`docs/FUTURE-FEATURES.md`](../../docs/FUTURE-FEATURES.md): import/export timers +
+settings, reset settings, reset timers history, Windows system tray icon, CSV
+summary export, history search/filtering.
 
 ## Non-Goals
 

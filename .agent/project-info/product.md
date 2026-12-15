@@ -21,8 +21,9 @@ per-timer rates and full event history.
 
 ## User Experience Summary
 
-- Three main tabs: **Running** (running + paused timers), **History** (stopped,
-  read-only), and **Settings**.
+- Three main tabs: **Running** (running + paused timers), **History** (stopped;
+  entries can be removed for the current session and restored via a Restore
+  button — the underlying history data is never deleted), and **Settings**.
 - Each timer is always displayed as HH:MM:SS; per-timer state-valid buttons only
   (start, pause, resume, stop), with a short debounce to prevent double-clicks.
 - Per-timer info window: name, comment, start/stop ISO dates, all pause/resume
@@ -33,6 +34,8 @@ per-timer rates and full event history.
   date.
 - Layout orientation (vertical default / horizontal) is a global setting that also
   applies to the Settings tab.
+- Settings are persisted both in the local database and in a portable settings
+  file stored next to the executable (mechanism finalized in Wave 5).
 
 ## Non-Goals
 
@@ -43,6 +46,7 @@ per-timer rates and full event history.
 
 ## Deferred Features (post-MVP, to define later)
 
-- Status icon in the Windows system tray.
-- CSV summary export.
-- History search/filtering and deletion.
+Tracked in the repository roadmap file
+[`docs/FUTURE-FEATURES.md`](../../docs/FUTURE-FEATURES.md): import/export timers +
+settings, reset settings, reset timers history, Windows system tray icon, CSV
+summary export, history search/filtering.
