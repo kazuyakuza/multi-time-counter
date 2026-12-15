@@ -186,13 +186,14 @@ fn empty_and_mixed_drains_combine_acceptance() {
         },
         TabAction::OpenHistoryRestoreDialog,
     ]));
+    drain.info_windows.close(timer_id);
     assert!(drain.drain(vec![
-        TabAction::OpenInfo { timer_id },
         TabAction::Apply {
             timer_id,
             action: TimerAction::Pause,
         },
+        TabAction::OpenInfo { timer_id },
     ]));
-    assert!(running_ids(drain.app_state).is_empty());
+    assert!(drain.info_windows.is_open(timer_id));
     assert!(!drain.drain(Vec::new()));
 }

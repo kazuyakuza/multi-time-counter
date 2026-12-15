@@ -41,6 +41,10 @@ fn pause_all_batch_pauses_only_running_and_persists_each_pause() {
         event_kinds(&state, first_id).last(),
         Some(&EventKind::Paused)
     );
+    assert_eq!(
+        event_kinds(&state, last_id).last(),
+        Some(&EventKind::Paused)
+    );
 }
 
 #[test]
