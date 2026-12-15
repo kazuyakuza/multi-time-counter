@@ -22,6 +22,35 @@ the consolidated 4.5a report, all PENDING); Wave 4 is next.
 
 ## Recent Changes
 
+- Operator feedback Task 4 4.2–4.4 (2026-12-14): History Remove/Restore implemented
+  per `20261214-feedback-task4-history-remove-restore` (session-only in-memory temp
+  vector in the new private child `app_state/history_removals.rs` — DB rows never
+  deleted, temp EMPTY at every app open by construction; `reload_from_db` partitions
+  stopped rows so removals survive reloads; confirmed Restore drains → dedups → sorts
+  stop-timestamp/id descending → ONE reconciliation reload; per-card `Remove` on
+  Stopped cards and a conditional `Restore` row above the History scroll; real
+  `egui::Modal` confirm `Restore <X> removed timers?` with Yes→No→backdrop/Escape
+  `should_close()` precedence and one-shot No focus; three payload-light `TabAction`s
+  drained clock-free through the dialog-extended `ActionDrain`; timer-keyed
+  `RemoveHistoryTimer` plus two independent global 300 ms Restore gates;
+  `HISTORY_ACTION_SPACING` 8.0 the only new style token; 200-line caps met via the
+  `app_state_sources.rs` DTO and `tempus_deck_app/window.rs` behavior-unchanged
+  extractions; 16 new egui-free tests across `app_state_history_tests` /
+  `action_drain_history_tests` / `history_restore_dialog_state_tests` /
+  `app_state_ordering_tests` / `debounce_tests`); docs refreshed (conventions §§3–5/7/8/
+  10/11 + new §13, project-structure, architecture); gate green (`ALL CHECKS PASSED`,
+  exit 0, 250 tests). OP-T4-1..9 stay PENDING for the operator Windows GUI pass
+  (container success is never GUI evidence); next is 4.5a verification and 4.5b
+  adherence, plan/spec/review artifacts commit at 4.6. The uncommitted 4.1a spec
+  entry below stays in this file and lands with this task's code+docs commit.
+- Operator feedback Task 4 4.1a (2026-12-14): created
+  `.kilo/plans/20261214-feedback-task4-history-remove-restore-frontend-spec.md`
+  with R1–R22, V1–V29 and OP-T4-1..9 covering the session-only in-memory
+  History temp vector, private child-module plus AppStateSources/shell extraction
+  plans for the 200-line caps, deferred actions and independent debounce gates,
+  the real egui 0.31.1 Modal confirm/cancel behavior, reload/restore ordering,
+  info-window closing, egui-free tests and restart semantics. This was
+  specification-only: no `src/` changes or gate run; next is Task 4 4.1b planning.
 - Operator feedback Task 3 4.2–4.4 (2026-12-14): double titles removed and History
   newest-first implemented per `20261214-feedback-task3-titles-history-order` (three
   inner `ui.heading` calls deleted in `tabs.rs` — the selector row is the sole tab

@@ -154,3 +154,20 @@ fn history_list_order_survives_pause_resume_and_details_reloads() {
         .unwrap();
     assert_eq!(stopped_ids(&state), vec![a_id, b_id]);
 }
+
+#[test]
+fn history_restore_reinstates_stop_timestamp_order() {
+    let (mut state, a_id, b_id, c_id) = three_timer_state();
+    stop(&mut state, c_id, UnixSeconds::new(1_700_000_100));
+    stop(&mut state, a_id, UnixSeconds::new(1_700_000_300));
+    stop(&mut state, b_id, UnixSeconds::new(1_700_000_300));
+    assert_eq!(stopped_ids(&state), vec![b_id, a_id, c_id]);
+
+    assert!(state.remove_history_timer(a_id));
+    assert!(state.remove_history_timer(c_id));
+    assert_eq!(stopped_ids(&state), vec![b_id]);
+
+    state.restore_removed_history_timers().unwrap();
+    assert_eq!(stopped_ids(&state), vec![b_id, a_id, c_id]);
+    assert_eq!(state.removed_history_timer_count(), 0);
+}

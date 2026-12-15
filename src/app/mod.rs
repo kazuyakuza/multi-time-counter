@@ -7,16 +7,22 @@
 //! readonly-details renderer (`info_window_details`), the extracted post-render
 //! action dispatcher (`action_drain`), the visual policy (`style`), the
 //! persisted window geometry store (`window_geometry`), the window-size
-//! estimator (`window_sizing`), and the clock and data-dir helpers.
+//! estimator (`window_sizing`), the session-only History removals
+//! (`app_state::history_removals`), the History restore dialog state and
+//! renderer (`history_restore_dialog_state`, `history_restore_dialog`), and
+//! the clock and data-dir helpers.
 //! Module map: `.agent/project-info/architecture.md`. Product scope:
 //! `.agent/project-info/brief.md`.
 
 mod action_drain;
 mod app_state;
+mod app_state_sources;
 mod boot_error;
 mod clock;
 mod data_dir;
 mod debounce;
+mod history_restore_dialog;
+mod history_restore_dialog_state;
 mod info_window;
 mod info_window_details;
 mod info_window_state;
@@ -29,7 +35,8 @@ mod timer_card;
 mod window_geometry;
 mod window_sizing;
 
-pub use app_state::{AppState, AppStateSources};
+pub use app_state::AppState;
+pub use app_state_sources::AppStateSources;
 pub use boot_error::BootError;
 pub use clock::now_unix;
 pub use data_dir::{boot_data_dir, DATABASE_FILE_NAME};

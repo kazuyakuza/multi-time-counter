@@ -1,6 +1,7 @@
 //! Per-action debounce gate: an accepted click disables its button for
 //! `BUTTON_DEBOUNCE_MS` wall-clock milliseconds. Button gates are keyed per
-//! `(timer id, action)`; the creation button has its own independent gate.
+//! `(timer id, action)`; the creation button and the two independent Restore
+//! gates (prompt and confirmation) each have their own global gate.
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -8,14 +9,15 @@ use std::time::{Duration, Instant};
 use crate::domain::TimerAction;
 
 /// App-level debounce gate keys (R18): lifecycle buttons keep their domain
-/// `TimerAction` identity wrapped in `Transition`; opening an info window
-/// and saving its details are app concerns and never join the domain
-/// transition table or persistence transitions.
+/// `TimerAction` identity wrapped in `Transition`; opening an info window,
+/// saving its details and removing a History card are app concerns and never
+/// join the domain transition table or persistence transitions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DebounceAction {
     Transition(TimerAction),
     OpenInfo,
     SaveDetails,
+    RemoveHistoryTimer,
 }
 
 /// A few hundred ms so a double-click cannot fire two transitions (D7).
@@ -27,6 +29,8 @@ type NowFn = Box<dyn Fn() -> Instant>;
 pub struct DebounceClock {
     last_used_by_key: HashMap<(i64, DebounceAction), Instant>,
     creation_last_used: Option<Instant>,
+    history_restore_prompt_last_used: Option<Instant>,
+    history_restore_last_used: Option<Instant>,
     now_fn: NowFn,
 }
 
@@ -41,6 +45,8 @@ impl DebounceClock {
         Self {
             last_used_by_key: HashMap::new(),
             creation_last_used: None,
+            history_restore_prompt_last_used: None,
+            history_restore_last_used: None,
             now_fn: Box::new(Instant::now),
         }
     }
@@ -50,6 +56,8 @@ impl DebounceClock {
         Self {
             last_used_by_key: HashMap::new(),
             creation_last_used: None,
+            history_restore_prompt_last_used: None,
+            history_restore_last_used: None,
             now_fn,
         }
     }
@@ -74,6 +82,24 @@ impl DebounceClock {
 
     pub fn mark_creation_used(&mut self) {
         self.creation_last_used = Some((self.now_fn)());
+    }
+
+    pub fn allow_history_restore_prompt(&self) -> bool {
+        self.history_restore_prompt_last_used
+            .is_none_or(|last_used| self.gate_open(last_used))
+    }
+
+    pub fn mark_history_restore_prompt_used(&mut self) {
+        self.history_restore_prompt_last_used = Some((self.now_fn)());
+    }
+
+    pub fn allow_history_restore(&self) -> bool {
+        self.history_restore_last_used
+            .is_none_or(|last_used| self.gate_open(last_used))
+    }
+
+    pub fn mark_history_restore_used(&mut self) {
+        self.history_restore_last_used = Some((self.now_fn)());
     }
 
     fn gate_open(&self, last_used: Instant) -> bool {

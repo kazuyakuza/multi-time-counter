@@ -97,3 +97,52 @@ fn open_and_save_gates_do_not_block_each_other() {
     clock.mark_used(1, DebounceAction::SaveDetails);
     assert!(clock.allow(1, DebounceAction::OpenInfo));
 }
+
+#[test]
+fn remove_history_gate_has_the_same_300ms_window() {
+    let (mut clock, clock_time) = fake_clock();
+    clock.mark_used(1, DebounceAction::RemoveHistoryTimer);
+    advance(&clock_time, 299);
+    assert!(!clock.allow(1, DebounceAction::RemoveHistoryTimer));
+    advance(&clock_time, 1);
+    assert!(clock.allow(1, DebounceAction::RemoveHistoryTimer));
+}
+
+#[test]
+fn restore_prompt_and_confirm_gates_have_the_same_300ms_window() {
+    let (mut clock, clock_time) = fake_clock();
+    clock.mark_history_restore_prompt_used();
+    advance(&clock_time, 299);
+    assert!(!clock.allow_history_restore_prompt());
+    advance(&clock_time, 1);
+    assert!(clock.allow_history_restore_prompt());
+    clock.mark_history_restore_used();
+    advance(&clock_time, 299);
+    assert!(!clock.allow_history_restore());
+    advance(&clock_time, 1);
+    assert!(clock.allow_history_restore());
+}
+
+#[test]
+fn restore_prompt_confirm_creation_and_timer_keys_are_independent() {
+    let (mut clock, _) = fake_clock();
+    clock.mark_history_restore_prompt_used();
+    assert!(clock.allow_creation());
+    assert!(clock.allow_history_restore());
+    assert!(clock.allow(1, DebounceAction::RemoveHistoryTimer));
+    let (mut clock, _) = fake_clock();
+    clock.mark_history_restore_used();
+    assert!(clock.allow_history_restore_prompt());
+    assert!(clock.allow_creation());
+    assert!(clock.allow(1, DebounceAction::RemoveHistoryTimer));
+    let (mut clock, _) = fake_clock();
+    clock.mark_creation_used();
+    assert!(clock.allow(1, DebounceAction::RemoveHistoryTimer));
+    assert!(clock.allow_history_restore_prompt());
+    assert!(clock.allow_history_restore());
+    let (mut clock, _) = fake_clock();
+    clock.mark_used(1, DebounceAction::RemoveHistoryTimer);
+    assert!(clock.allow_creation());
+    assert!(clock.allow_history_restore_prompt());
+    assert!(clock.allow_history_restore());
+}

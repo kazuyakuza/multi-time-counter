@@ -49,6 +49,9 @@ pub const ELAPSED_TEXT_SIZE: f32 = 32.0;
 pub const CARD_SECTION_SPACING: f32 = 8.0;
 /// Gap between consecutive cards.
 pub const CARD_SPACING: f32 = 12.0;
+/// Vertical gap after the History Restore action row and between the modal
+/// prompt and its Yes/No row (R16, Task 4 operator-feedback spec).
+pub const HISTORY_ACTION_SPACING: f32 = 8.0;
 /// Fixed content/card width target for the launch window fit estimate.
 pub const CARD_WIDTH_TARGET: f32 = 520.0;
 /// Panel/frame horizontal allowance added to the card width target.

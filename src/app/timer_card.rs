@@ -1,11 +1,12 @@
 //! One timer card: display name, live HH:MM:SS elapsed readout in a counter row
 //! with state-valid lifecycle glyph buttons right-aligned and vertically centered,
-//! then `From:`/`To:` human-readable UTC timestamps and a separate tertiary
-//! `Info` button row in every state. Lifecycle buttons carry tooltips and
-//! accessibility labels. Rendering only: actions are deferred through `TabAction`
-//! and applied by `TempusDeckApp`; no repository/connection or clock access
-//! lives here. Name/comment editing lives only in the info window, never inline
-//! on the card. Sizes and spacing come from the `style` module.
+//! then `From:`/`To:` human-readable UTC timestamps and a tertiary bottom action
+//! row — `Info` in every state, plus `Remove` only for Stopped cards (History).
+//! Lifecycle buttons carry tooltips and accessibility labels. Rendering only:
+//! actions are deferred through `TabAction` and applied by `TempusDeckApp`; no
+//! repository/connection or clock access lives here. Name/comment editing lives
+//! only in the info window, never inline on the card. Sizes and spacing come from
+//! the `style` module.
 
 use eframe::egui;
 use eframe::egui::{WidgetInfo, WidgetType};
@@ -35,7 +36,7 @@ impl TimerCard<'_> {
             card_ui.add_space(style::CARD_SECTION_SPACING);
             self.render_timestamps(card_ui);
             card_ui.add_space(style::CARD_SECTION_SPACING);
-            self.render_info_button(card_ui);
+            self.render_bottom_actions(card_ui);
         });
         ui.add_space(style::CARD_SPACING);
     }
@@ -120,6 +121,15 @@ impl TimerCard<'_> {
         }
     }
 
+    fn render_bottom_actions(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal_wrapped(|row| {
+            self.render_info_button(row);
+            if let TimerState::Stopped = self.stored_timer.timer().state() {
+                self.render_remove_button(row);
+            }
+        });
+    }
+
     fn render_info_button(&mut self, ui: &mut egui::Ui) {
         let timer_id = self.stored_timer.id();
         let enabled = self.debounce.allow(timer_id, DebounceAction::OpenInfo);
@@ -127,6 +137,20 @@ impl TimerCard<'_> {
         if response.clicked() {
             self.debounce.mark_used(timer_id, DebounceAction::OpenInfo);
             self.actions.push(TabAction::OpenInfo { timer_id });
+        }
+    }
+
+    fn render_remove_button(&mut self, ui: &mut egui::Ui) {
+        let timer_id = self.stored_timer.id();
+        let enabled = self
+            .debounce
+            .allow(timer_id, DebounceAction::RemoveHistoryTimer);
+        let response = ui.add_enabled(enabled, egui::Button::new("Remove"));
+        if response.clicked() {
+            self.debounce
+                .mark_used(timer_id, DebounceAction::RemoveHistoryTimer);
+            self.actions
+                .push(TabAction::RemoveHistoryTimer { timer_id });
         }
     }
 }

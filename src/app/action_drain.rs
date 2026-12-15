@@ -1,11 +1,13 @@
 //! Egui-free post-render dispatcher: drains queued `TabAction`s against the
-//! app state, the info-window sessions and the creation draft. Extracted
-//! from the shell (`tempus_deck_app`) so the shell stays below the file
-//! limit. Clock reads: exactly one `now_unix()` per drained CreateTimer or
-//! Apply; OpenInfo and SaveTimerDetails read no clock (R18/V77).
+//! app state, the info-window sessions, the creation draft and the History
+//! restore dialog state. Extracted from the shell (`tempus_deck_app`) so the
+//! shell stays below the file limit. Clock reads: exactly one `now_unix()`
+//! per drained CreateTimer or Apply; OpenInfo, SaveTimerDetails and the three
+//! History Remove/Restore actions read no clock (R18/V77).
 
 use super::app_state::AppState;
 use super::clock::now_unix;
+use super::history_restore_dialog_state::HistoryRestoreDialogState;
 use super::info_window_state::InfoWindows;
 use super::initial_time_draft::InitialTimeDraft;
 use super::tabs::TabAction;
@@ -17,6 +19,7 @@ pub struct ActionDrain<'a> {
     pub app_state: &'a mut AppState,
     pub initial_time_draft: &'a mut InitialTimeDraft,
     pub info_windows: &'a mut InfoWindows,
+    pub history_restore_dialog: &'a mut HistoryRestoreDialogState,
 }
 
 impl ActionDrain<'_> {
@@ -37,6 +40,15 @@ impl ActionDrain<'_> {
                 }
                 TabAction::SaveTimerDetails { update } => {
                     self.drain_save_details(update);
+                }
+                TabAction::RemoveHistoryTimer { timer_id } => {
+                    self.drain_remove_history_timer(timer_id);
+                }
+                TabAction::OpenHistoryRestoreDialog => {
+                    self.drain_open_history_restore_dialog();
+                }
+                TabAction::RestoreRemovedHistoryTimers => {
+                    self.drain_restore_removed_history_timers();
                 }
             }
         }
@@ -95,6 +107,32 @@ impl ActionDrain<'_> {
         }
     }
 
+    /// Remove: in-memory only; on `true` run the existing info-window
+    /// synchronization so the now-invisible id's session closes (unsaved drafts
+    /// discarded, no implicit save). On `false`: nothing else. No reload.
+    fn drain_remove_history_timer(&mut self, timer_id: i64) {
+        if self.app_state.remove_history_timer(timer_id) {
+            self.synchronize_info_windows();
+        }
+    }
+
+    /// Open dialog with the CURRENT removed count; a zero count stays closed.
+    /// No timer sync, no reload, no clock read.
+    fn drain_open_history_restore_dialog(&mut self) {
+        let removed_count = self.app_state.removed_history_timer_count();
+        self.history_restore_dialog.open(removed_count);
+    }
+
+    /// Confirmed Restore: dismiss the dialog defensively, restore (its
+    /// `StorageError` is ignored under the no-new-error-surface policy — the
+    /// in-memory restore already happened), then synchronize info windows
+    /// exactly once. No second reload.
+    fn drain_restore_removed_history_timers(&mut self) {
+        self.history_restore_dialog.dismiss();
+        let _ = self.app_state.restore_removed_history_timers();
+        self.synchronize_info_windows();
+    }
+
     /// Common error path: one defensive reload attempt, outcome ignored
     /// (no logging dependency — established Wave 2 policy, R15).
     fn reload_on_error(&mut self, outcome: &Result<(), TimerUpdateError>) {
@@ -125,3 +163,7 @@ impl ActionDrain<'_> {
         self.info_windows.close_absent(&present_ids);
     }
 }
+
+#[cfg(test)]
+#[path = "action_drain_history_tests.rs"]
+mod history_tests;

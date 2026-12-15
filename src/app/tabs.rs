@@ -1,8 +1,8 @@
 //! Tab dispatch: top-level selector row (Running | History | Settings) and the
 //! three tab contents — Running lists running+paused timers as cards, History
-//! is a read-only list of stopped cards, Settings is a Wave 5 placeholder. The
-//! Running tab hosts the initial-time input row above the "New timer" action.
-//! Layout switching reuses this content in Wave 5.
+//! lists stopped cards with session-only Remove and a conditional Restore row,
+//! Settings is a Wave 5 placeholder. The Running tab hosts the initial-time input
+//! row above the "New timer" action. Layout switching reuses this content in Wave 5.
 
 use eframe::egui;
 
@@ -54,6 +54,14 @@ pub enum TabAction {
     SaveTimerDetails {
         update: TimerDetailsUpdate,
     },
+    /// Hide one visible stopped History card in the session temp table.
+    RemoveHistoryTimer {
+        timer_id: i64,
+    },
+    /// Open the Restore confirmation prompt (a zero count never opens it).
+    OpenHistoryRestoreDialog,
+    /// Confirmed bulk restore of every removed timer (queued only by the modal Yes).
+    RestoreRemovedHistoryTimers,
 }
 
 /// Param-object exception to the max-args rule: carries state + selection + now
@@ -141,6 +149,7 @@ impl<'a> TabView<'a> {
     }
 
     fn render_history_tab(&mut self, ui: &mut egui::Ui) {
+        self.show_restore_controls(ui);
         egui::ScrollArea::vertical().show(ui, |scroll_ui| {
             if self.app_state.stopped_timers().is_empty() {
                 scroll_ui.label("No stopped timers.");
@@ -148,6 +157,19 @@ impl<'a> TabView<'a> {
             }
             self.render_cards(scroll_ui, self.app_state.stopped_timers());
         });
+    }
+
+    fn show_restore_controls(&mut self, ui: &mut egui::Ui) {
+        if self.app_state.removed_history_timer_count() == 0 {
+            return;
+        }
+        let enabled = self.debounce.allow_history_restore_prompt();
+        let response = ui.add_enabled(enabled, egui::Button::new("Restore"));
+        if response.clicked() {
+            self.debounce.mark_history_restore_prompt_used();
+            self.actions.push(TabAction::OpenHistoryRestoreDialog);
+        }
+        ui.add_space(style::HISTORY_ACTION_SPACING);
     }
 
     fn render_settings_tab(&self, ui: &mut egui::Ui) {

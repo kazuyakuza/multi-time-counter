@@ -1,7 +1,8 @@
 # egui UI Conventions
 
 Conventions for future egui waves (3–6), derived from the Wave 2 app shell, the
-Wave 3 info window and the 20261214 operator-feedback Task 2 card restyle (§§4, 11, 12).
+Wave 3 info window and the 20261214 operator-feedback batch (window sizing §10,
+card restyle §§4/11/12, History Remove/Restore §13 with amendments to §§3–5/7/8/11).
 
 ## 1. Purpose
 
@@ -23,6 +24,7 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
 - [10. Window sizing rule](#10-window-sizing-rule)
 - [11. Style policy (`style.rs`)](#11-style-policy-stylers)
 - [12. Info window (`egui::Window`)](#12-info-window-eguiwindow)
+- [13. History Remove/Restore (`egui::Modal`)](#13-history-removerestore-eguimodal)
 
 ## 3. Tab structure
 
@@ -55,10 +57,17 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   and it reappears in History ordered newest stop first (`stopped_at DESC, id DESC`
   ties broken by id descending; reload-only rebuild — never per frame —
   20261214 Task 3).
+- **History Remove/Restore (20261214 Task 4):** the conditional `Restore` row sits
+  ABOVE the History `ScrollArea`, OUTSIDE the scrolling, so it stays reachable with a
+  long list and when every visible card has been removed; a zero-removal session
+  renders NO row, spacer or removed-count label. Per-card `Remove` (§4) hides the
+  card into the session temp table (§13) — history rendering only, never a DB delete.
+  The exact `No stopped timers.` empty text stays also when all stopped rows are
+  temporarily hidden; no second heading and no removed-count label.
 - **Real examples:** `src/app/tabs.rs` — `Tab::label` (single-sourced labels),
   `TabView::show` + `show_selector_row` (selector outside the scroll region),
   `render_running_tab` / `render_history_tab` (creation controls → `ScrollArea` for
-  Running; `ScrollArea` directly after the selector separator for History),
+  Running; conditional `show_restore_controls` row → `ScrollArea` for History),
   `show_creation_controls` / `show_new_timer_button` and `src/app/initial_time_input.rs`
   (the initial-time row).
 
@@ -83,24 +92,30 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   rendered explicitly); TERTIARY = the state-valid lifecycle glyph buttons
   (⏸/▶/⏹ at 28 px, `style::ACTION_ICON_TEXT_SIZE`, inside 44 px min-size buttons,
   `style::ACTION_ICON_BUTTON_SIZE`, 8 px gap, `style::ACTION_ICON_SPACING`) carried by
-  the counter row right-aligned and vertically centered, each with a tooltip and an
-  accessibility label carrying the word Pause/Resume/Stop; the full-word `Info`
-  button sits ALONE in a bottom row below the dates in every state. Display format
-  is human-readable; storage stays ISO (`format_iso_utc`/`parse_iso_utc` unchanged,
-  never shown raw on the card). Do not restyle individual buttons per card.
+   the counter row right-aligned and vertically centered, each with a tooltip and an
+   accessibility label carrying the word Pause/Resume/Stop; the tertiary bottom action
+   row is ONE `ui.horizontal_wrapped` row below the dates — full-word `Info` first in
+   every state, plus `Remove` only on Stopped cards (20261214 Task 4, §13). Display
+   format is human-readable; storage stays ISO (`format_iso_utc`/`parse_iso_utc` unchanged,
+   never shown raw on the card). Do not restyle individual buttons per card.
 - Buttons are STATE-VALID only via an exact `TimerState` match — Running: Pause + Stop +
-  Info; Paused: Resume + Stop + Info; Stopped: Info alone (lifecycle actions render as
-  glyph icons in the counter row; `Info` stays a full-word text button). There is no Start
+  Info; Paused: Resume + Stop + Info; Stopped: Info + Remove (lifecycle actions render as
+  glyph icons in the counter row; `Info`/`Remove` stay full-word text buttons). `Remove`
+  hides the card into the session temp table only (§13) — not a lifecycle transition, no
+  per-card style override, its visible text is the accessibility label, and its one-row
+  composition keeps `CARD_HEIGHT_ESTIMATE` at 208. There is no Start
   button: creation IS start. The `Info` button is the details/editing entry point (§12), not
   a lifecycle transition, and is allowed in History.
 - The card is a param object (`TimerCard`) per the max-args rule; do not grow its
   constructor argument list.
 - The card name stays display-only (`display_name()`); name/comment editing lives only in
   the per-timer info window (§12), never inline on the card row — History rows are fully
-  readonly otherwise.
+  readonly otherwise, excepting only the session-only `Remove` hide of the 20261214
+  Task 4 (§13; no DB write).
 - **Real examples:** `src/app/timer_card.rs` — `TimerCard::show` (frame + top-to-bottom
   order), `render_counter_row` / `render_lifecycle_buttons` (exact `TimerState` match),
-  `render_timestamps`, `render_info_button`,
+  `render_timestamps`, `render_info_button` / `render_remove_button` /
+  `render_bottom_actions` (the Stopped Info+Remove row),
   `action_glyph` / `action_label` / `lifecycle_button`;
   `src/app/tabs.rs::render_cards` builds one card per stored timer.
 
@@ -108,18 +123,31 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
 
 - Window: 300 ms (`BUTTON_DEBOUNCE_MS`). Gates are keyed per `(timer id, DebounceAction)`
   where the app-level `DebounceAction` is `Transition(TimerAction)` (lifecycle),
-  `OpenInfo` or `SaveDetails` — Info/Save never join the domain `TimerAction`, its
+  `OpenInfo`, `SaveDetails` or `RemoveHistoryTimer` (20261214 Task 4) — Info/Save/Remove
+  never join the domain `TimerAction`, its
   transition table or persistence. Different timers and different action kinds never
   block each other (an open-Info click never blocks Save). Creation keeps its independent
   gate (`allow_creation` / `mark_creation_used`).
+- **History Restore gates (20261214 Task 4, spec R6):** the History section `Restore`
+  button and the modal `Yes` button use TWO independent global optional-instant gates
+  beside the creation gate (`allow_history_restore_prompt` /
+  `mark_history_restore_prompt_used`, `allow_history_restore` /
+  `mark_history_restore_used`), both on the same 300 ms `DEBOUNCE_WINDOW`. Never a
+  sentinel timer id for either; one gate is never reused for prompt and confirmation,
+  so opening the prompt cannot disable `Yes` (and vice versa). `No`, Escape, backdrop
+  dismissal, tab switching and info-window Close are UI dismissal/navigation and are
+  NOT debounced.
 - **Combined creation gate (Wave 3 Task 1):** the one per-frame `allow_creation()` boolean
   feeds ALL creation controls — the three initial-time `DragValue` editors and the
   `New timer` button — through `ui.add_enabled`, so for 300 ms after an accepted click all
   four render disabled (no duplicate creation, no segment edit mid-gate). Editing a segment
   never calls `mark_creation_used`; only `New timer` does, once and before queueing the
   copied `OffsetSegments`. Per-timer action gates stay independent.
-- Mandatory pattern for every clickable action: check `allow` / `allow_creation` →
-  render with `ui.add_enabled` → on click call `mark_used` / `mark_creation_used` →
+- Mandatory pattern for every clickable action: check `allow` / `allow_creation` /
+  `allow_history_restore_prompt` / `allow_history_restore` →
+  render with `ui.add_enabled` → on click call the matching `mark_used` /
+  `mark_creation_used` / `mark_history_restore_prompt_used` /
+  `mark_history_restore_used` →
   queue the action (`TabAction`). Never apply the action inline in the renderer.
 - `DebounceClock` is egui-free and uses an injected `Instant` clock for unit tests (moved
   to `src/app/debounce_tests.rs` via `#[path]` when the gate keys were generalized).
@@ -127,9 +155,11 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   boundary and cross-key independence tests);
   the full mandatory pattern at the call sites `src/app/timer_card.rs::render_action_button`
   (per-timer gate), `src/app/timer_card.rs::render_info_button` /
-  `src/app/info_window.rs::render_save_button` (OpenInfo/SaveDetails gates) and
-  `src/app/tabs.rs::show_creation_controls` / `show_new_timer_button`
-  (the creation gate feeding the three editors and the button).
+  `render_remove_button` and `src/app/info_window.rs::render_save_button`
+  (OpenInfo/SaveDetails/RemoveHistoryTimer gates) and
+  `src/app/tabs.rs::show_creation_controls` / `show_new_timer_button` /
+  `show_restore_controls` and `src/app/history_restore_dialog.rs::render_yes_button`
+  (the creation and the two Restore gates feeding the buttons).
 
 ## 6. Repaint cadence rule
 
@@ -152,13 +182,15 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
 - User actions are queued as `TabAction` and drained by the shell after rendering. The
   shell `update` order is fixed: one-shot sizing (restore-first, §10) → in-memory
   geometry snapshot capture (§10) → one display `now_unix()` → cards →
-  currently open info windows (same frame `now`) → one action drain → running-only repaint.
+  currently open info windows (same frame `now`) → History restore modal, only while
+  open (20261214 Task 4, §13) → one action drain → running-only repaint.
 - NO direct DB writes from UI code: all writes go through `AppState` → `TimerRepository`.
 - NO per-frame DB reads: DB access only at boot and on `reload_from_db()` after state
   changes or error recovery, plus the window-geometry boot `get` and single clean-exit
   `set` (§10); frames read in-memory lists only.
-- One display `now_unix()` per frame, plus one per drained Create/Apply; OpenInfo/Save read
-  no clock; `clock.rs` is the sole `SystemTime::now()` call site.
+- One display `now_unix()` per frame, plus one per drained Create/Apply; OpenInfo/Save and
+  the three History Remove/Restore actions read no clock; `clock.rs` is the sole
+  `SystemTime::now()` call site.
 - Error policy: operation errors are a no-op plus a defensive `reload_from_db()` in the
   UI layer; no logging dependency in Wave 2.
 - Extending actions (Wave 3+): add the `TabAction` variant in `src/app/tabs.rs`, queue it
@@ -166,6 +198,16 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   egui-free dispatcher called by `src/app/tempus_deck_app.rs::drain_actions`) — the
   exhaustive `match` forces every new action to be wired. Renderers never call `AppState`,
   `TimerRepository` or domain mutation methods directly.
+- **History Remove/Restore actions (20261214 Task 4):** `TabAction::RemoveHistoryTimer
+  { timer_id }`, `OpenHistoryRestoreDialog` and `RestoreRemovedHistoryTimers` drain
+  through the same `ActionDrain` (its param object gained `history_restore_dialog`),
+  in queue order and with NO clock read in any arm: Remove hides in memory and, only
+  when a row moved, runs the existing info-window synchronization (no reload); Open
+  opens the dialog with the live removed count (zero stays closed, no sync/reload);
+  confirmed Restore dismisses the dialog defensively, restores in memory (reload
+  `StorageError` ignored under the no-new-error-surface policy, §13) and synchronizes
+  info windows exactly once. The shell renders the modal after info windows and before
+  the single drain.
 - **Real examples:** `src/app/app_state.rs` (egui-free state; writes only via
   `TimerRepository`), `src/app/action_drain.rs::ActionDrain::drain` (post-render drain +
   defensive reload, extracted from the shell), `src/app/clock.rs::now_unix` (the only `SystemTime::now()` site —
@@ -177,9 +219,10 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
 - egui-free logic (app state, debounce) carries its own tests: inline `#[cfg(test)]` or
   `#[path]` split files, with in-memory SQLite like `persistence/tests/`.
 - Rendering files (`tabs.rs`, `timer_card.rs`, `tempus_deck_app.rs`, `initial_time_input.rs`,
-  `info_window.rs`, `info_window_details.rs`)
+  `info_window.rs`, `info_window_details.rs`, `history_restore_dialog.rs`)
   stay thin and untested; their egui-free logic lives in `info_window_state.rs` /
-  `action_drain.rs`, so window behavior is testable without an egui context (sessions even
+  `action_drain.rs` / `history_restore_dialog_state.rs`, so window behavior is testable
+  without an egui context (sessions even
   use the private `open_timer` constructor — no repository fixture needed).
 - egui-free app-state `#[path]` test modules share their fixtures (`in_memory_repository`,
   `sources`, `zero_segments`) via one `test_helpers` module (`app_state_test_helpers.rs`,
@@ -188,9 +231,15 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
 - Every `src/` change passes the container gate (`scripts/dev-checks.sh`) before commit.
 - **Real examples:** `#[path]` test splits `src/app/app_state_tests.rs` /
   `src/app/app_state_ticking_tests.rs` / `src/app/app_state_backdating_tests.rs` /
-  `src/app/app_state_details_tests.rs` (declared at
+  `src/app/app_state_details_tests.rs` / `src/app/app_state_history_tests.rs`
+  (20261214 Task 4: remove/reload-partition/restore/restart, declared at
   the bottom of `src/app/app_state.rs`; in-memory SQLite via `Connection::open_in_memory`
-  through the shared `src/app/app_state_test_helpers.rs`), `src/app/info_window_state_tests.rs` +
+  through the shared `src/app/app_state_test_helpers.rs`),
+  `src/app/action_drain_history_tests.rs` (Task 4 drain integration, declared from
+  `src/app/action_drain.rs`; local fixtures because the app_state test helpers are
+  unreachable from this module), `src/app/history_restore_dialog_state_tests.rs`
+  (Task 4 dialog state, declared from `src/app/history_restore_dialog_state.rs`),
+  `src/app/info_window_state_tests.rs` +
   `src/app/info_window_derived_tests.rs` (declared from `src/app/info_window_state.rs`),
   `src/app/info_window_lifecycle_tests.rs` (nested `#[path]` child declared from
   `src/app/info_window_state_tests.rs`) and `src/app/debounce_tests.rs` (declared from
@@ -200,8 +249,8 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   `src/app/clock.rs`, `src/app/data_dir.rs`,
   `src/app/initial_time_draft.rs`. `src/app/tabs.rs`,
   `src/app/timer_card.rs`, `src/app/initial_time_input.rs`, `src/app/info_window.rs`,
-  `src/app/info_window_details.rs` and `src/app/tempus_deck_app.rs`
-  carry no tests by design.
+  `src/app/info_window_details.rs`, `src/app/history_restore_dialog.rs` and
+  `src/app/tempus_deck_app.rs` carry no tests by design.
 
 ## 9. Known gaps / observations
 
@@ -288,10 +337,12 @@ value below is a spec-pinned acceptance number, not local tuning.
 - **Real examples:** `src/app/window_geometry.rs` +
   `src/app/window_geometry_tests.rs` (codec, validation, store cadence);
   `src/app/window_sizing.rs` + `src/app/window_sizing_tests.rs` (formulas,
-  minima, floor/cap); `src/main.rs::boot_app_state` / `initial_window_size`;
-  `src/app/tempus_deck_app.rs::apply_initial_window_size_once` /
+  minima, floor/cap);   `src/main.rs::boot_app_state` / `initial_window_size`;
+  `src/app/tempus_deck_app/window.rs::apply_initial_window_size_once` /
   `apply_restored_size_once` / `fit_window_to_content` /
-  `capture_geometry_snapshot` / `on_exit`.
+  `capture_geometry_snapshot` (extracted to the shell's private `window` child module by
+  the 20261214 Task 4 file-cap split, behavior unchanged) and
+  `src/app/tempus_deck_app.rs::on_exit`.
 
 ## 11. Style policy (`style.rs`)
 
@@ -302,7 +353,10 @@ value below is a spec-pinned acceptance number, not local tuning.
   `ACTION_ICON_BUTTON_SIZE` 44, `ACTION_ICON_SPACING` 8 — card-local
   RichText/button metrics, NOT new global text styles;
   `TIMER_TIMESTAMP_TEXT_SIZE` is card-only: info-window rows keep Body),
-  spacing (`CARD_SECTION_SPACING` 8, `CARD_SPACING` 12), the creation-input metrics
+   spacing (`CARD_SECTION_SPACING` 8, `CARD_SPACING` 12, and the History action gap
+   `HISTORY_ACTION_SPACING` 8 — 20261214 Task 4's ONLY new style token, pinned by spec
+   R16: the trailing spacer of the Restore row and the modal prompt/Yes-No gap;
+   `CARD_HEIGHT_ESTIMATE` stays 208 for the wrapping Info+Remove row), the creation-input metrics
   (`INITIAL_TIME_ACTION_SPACING` 8, `INITIAL_TIME_INPUT_HEIGHT_ESTIMATE` 32 —
   Wave 3 Task 1, pinned by spec R7), the info-window metrics
   (`INFO_WINDOW_DEFAULT_WIDTH` 420, `INFO_WINDOW_DEFAULT_HEIGHT` 300,
@@ -388,3 +442,91 @@ R11–R19):
   `render_body` order, `save_changes_enabled`), `src/app/info_window_details.rs`
   (readonly rows), `src/app/info_window_state.rs` (sessions, `pause_resume_events`,
   `counted_cost`), `src/app/action_drain.rs::drain_save_details` (deferred Save flow).
+
+## 13. History Remove/Restore (`egui::Modal`)
+
+20261214 operator-feedback Task 4 (spec
+`.kilo/plans/20261214-feedback-task4-history-remove-restore-frontend-spec.md`,
+R1–R16). The History tab can hide stopped cards for the session and bulk-restore
+them through a confirm modal; nothing in this flow writes to the database.
+
+- **Session temp table (in-memory only):** `AppState` owns a private
+  `HistoryRemovals` member (egui-free child module
+  `src/app/app_state/history_removals.rs`) wrapping one `Vec<StoredTimer>`.
+  Empty at every app open BY CONSTRUCTION (`HistoryRemovals::default()`
+  initialized before the boot `reload_from_db`); never persisted — no SQLite temp
+  table, settings row, file or shutdown cleanup, no schema/`SCHEMA_VERSION` change.
+  DB rows are NEVER deleted: Remove moves a visible stopped row by value into temp
+  (no clone, zero repository calls); close/crash simply drops the vector and a
+  restart starts clean with every persisted stopped row visible again.
+- **Reload-partition semantics:** every `reload_from_db()` passes the freshly
+  loaded stopped rows through `HistoryRemovals::partition_stopped_rows`, so a
+  reload can never unhide a session removal. Empty temp returns the loaded vector
+  directly (allocation-free fast path); non-empty temp rebuilds temp from the
+  SQL-ordered rows (removed snapshots refresh from the DB; an id gone from
+  persisted stopped rows drops out) and returns the rest as the visible list.
+  Running/paused/merged-active ordering and query counts are untouched.
+- **Restore ordering rule (in-memory first, then one reload):** a non-empty
+  confirmed Restore drains temp completely (empty BEFORE any DB read), appends only
+  ids not already visible (dedup — idempotent restores), sorts the visible list
+  ONCE at the action boundary by stop timestamp descending / id descending
+  (matching the stopped SQL order — never creation, removal or temp order), then
+  runs exactly ONE reconciliation `reload_from_db()`. Empty-temp Restore is an
+  immediate `Ok(())` no-op. A failed reconciliation cannot undo or repopulate the
+  in-memory restore; the error is ignored (no-new-error-surface) and never triggers
+  a second reload.
+- **Restore button + confirm modal policy:** the `Restore` row appears ONLY while
+  the temp count is nonzero, above the History `ScrollArea` (§3). Clicking it
+  opens the real egui 0.31.1 modal
+  `egui::Modal::new(egui::Id::new("history_restore_confirm")).show(ctx, ...)` —
+  default centered foreground area, popup frame and input-blocking backdrop;
+  never `egui::Window`, `.open(...)`, a custom `Area`/backdrop color,
+  `show_viewport_*` or a second `ViewportBuilder`. Content: Body label with EXACT
+  text `Restore <X> removed timers?` (live count re-read every frame, never
+  captured in state or actions; plural wording even at X = 1), then
+  `style::HISTORY_ACTION_SPACING`, then a `horizontal_wrapped` row `Yes` then `No`
+  — no title, timer list, checkbox, close icon, error row or loading state.
+- **Dismissal precedence:** Yes first (mark gate → `confirm()` → queue
+  `RestoreRemovedHistoryTimers` only when `confirm` returns true); otherwise `No`
+  (`dismiss()`, queues nothing); otherwise `ModalResponse::should_close()` (backdrop
+  click, or Escape while topmost) as the final dismissal. `No` and `should_close()`
+  never queue Restore and never alter temp. Escape/outside are NOT consumed
+  separately — `should_close()` owns both. On each closed-to-open transition `No`
+  gets exactly ONE `request_focus()` via the state's `take_no_focus_request()`
+  one-shot (no per-frame focus request); Yes/No stay keyboard-focusable standard
+  buttons (Tab/Enter/Space; Escape cancels) and the full-word labels are the
+  accessible names.
+- **Dialog wiring:** the egui-free `HistoryRestoreDialogState`
+  (`history_restore_dialog_state.rs` — open/closed, zero-count rejection that
+  defensively dismisses stale open state, one-shot No-focus, confirm/dismiss; it
+  stores no timer, count snapshot, repository or egui type) is owned by
+  `TempusDeckApp` as UI-session state (NOT in `AppState`, NOT in egui memory),
+  rendered between the info windows and the single `ActionDrain`, and passed to
+  the same drain through its param object. The renderer
+  (`history_restore_dialog.rs`, `HistoryRestoreDialogView` param object) is thin.
+- **Remove-closes-info policy:** a Remove that moved a row synchronizes the info
+  windows, so the hidden timer's window CLOSES and unsaved drafts are discarded —
+  no confirmation, no implicit save; other windows keep their sessions/drafts. A
+  stale `OpenInfo` for a removed id is a silent no-op
+  (`stored_timer_by_id` searches active ∪ visible stopped only, never temp).
+  Restore never reopens a closed window; Info opens a fresh session from the
+  reloaded values. Opening the modal does not close unrelated info windows.
+- **Debounced gates (see §5):** per-card `Remove` → timer-keyed
+  `DebounceAction::RemoveHistoryTimer`; section `Restore` →
+  `allow_history_restore_prompt`; modal `Yes` → `allow_history_restore`
+  (independent 300 ms global gates; cancel paths not debounced).
+- **Restart-empties-temp:** after any restart all previously removed persisted
+  stopped rows reappear in normal History order and the `Restore` row is absent
+  until a new Remove (spec R14; container evidence
+  `app_state_history_tests::restart_starts_with_empty_temp_and_reloads_removed_rows`).
+- **Real examples:** `src/app/app_state/history_removals.rs` (temp vector,
+  `partition_stopped_rows`, `removed_history_timer_count` /
+  `remove_history_timer` / `restore_removed_history_timers`),
+  `src/app/history_restore_dialog_state.rs` + `src/app/history_restore_dialog.rs`,
+  `src/app/tabs.rs::show_restore_controls`,
+  `src/app/timer_card.rs::render_remove_button`,
+  `src/app/action_drain.rs::drain_remove_history_timer` /
+  `drain_open_history_restore_dialog` / `drain_restore_removed_history_timers`,
+  tests `src/app/app_state_history_tests.rs`,
+  `src/app/action_drain_history_tests.rs`,
+  `src/app/history_restore_dialog_state_tests.rs`.

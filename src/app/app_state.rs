@@ -1,14 +1,12 @@
-//! egui-free application state: timers loaded by state plus the operations
-//! the UI may invoke — `create_timer` (creation IS start) and `apply` (state
-//! transition) and `update_details` (a name/comment-only persisted edit).
-//! Timer persistence goes through `TimerRepository`; window geometry persists
-//! through `WindowGeometryStore` (one boot read, one clean-exit write). The UI
-//! layer never writes to the database directly. The state also keeps
-//! `active_timers_newest_first`,
-//! a merged running ∪ paused view ordered by creation id descending, rebuilt
-//! only inside `reload_from_db` so a pause/resume reload can never reorder an
-//! active card, and offers an in-memory by-id lookup across the active and
-//! stopped lists that never reads the database.
+//! egui-free application state: timers loaded by state plus the operations the
+//! UI may invoke — `create_timer` (creation IS start), `apply` (transition) and
+//! `update_details` (a name/comment-only persisted edit). Persistence goes
+//! through `TimerRepository` and window geometry through `WindowGeometryStore`;
+//! the UI layer never writes to the database directly. `active_timers_newest_first`
+//! is a merged running ∪ paused view ordered by creation id descending, rebuilt
+//! only in `reload_from_db`. `stopped_timers` is the visible History list;
+//! session-only removals live in `history_removals` and never persist. An
+//! in-memory by-id lookup spans the active and visible stopped lists.
 
 use std::path::{Path, PathBuf};
 
@@ -20,7 +18,11 @@ use crate::persistence::{
     TimerUpdateError,
 };
 
+use super::app_state_sources::AppStateSources;
 use super::window_geometry::{WindowGeometry, WindowGeometryStore};
+
+mod history_removals;
+use history_removals::HistoryRemovals;
 
 pub struct AppState {
     repository: TimerRepository,
@@ -31,14 +33,7 @@ pub struct AppState {
     paused_timers: Vec<StoredTimer>,
     stopped_timers: Vec<StoredTimer>,
     active_timers_newest_first: Vec<StoredTimer>,
-}
-
-/// DTO exception to the max-args rule (same precedent as `TimerStartRequest`).
-pub struct AppStateSources {
-    pub repository: TimerRepository,
-    pub window_geometry_store: WindowGeometryStore,
-    pub machine_timezone: String,
-    pub database_path: PathBuf,
+    history_removals: HistoryRemovals,
 }
 
 impl AppState {
@@ -52,6 +47,7 @@ impl AppState {
             paused_timers: Vec::new(),
             stopped_timers: Vec::new(),
             active_timers_newest_first: Vec::new(),
+            history_removals: HistoryRemovals::default(),
         };
         state.reload_from_db()?;
         Ok(state)
@@ -60,7 +56,8 @@ impl AppState {
     pub(crate) fn reload_from_db(&mut self) -> Result<(), StorageError> {
         self.running_timers = self.repository.list_by_state(TimerState::Running)?;
         self.paused_timers = self.repository.list_by_state(TimerState::Paused)?;
-        self.stopped_timers = self.repository.list_by_state(TimerState::Stopped)?;
+        let loaded_stopped = self.repository.list_by_state(TimerState::Stopped)?;
+        self.stopped_timers = self.history_removals.partition_stopped_rows(loaded_stopped);
         self.active_timers_newest_first = self.running_timers.clone();
         self.active_timers_newest_first
             .extend(self.paused_timers.iter().cloned());
@@ -196,3 +193,7 @@ mod test_helpers;
 #[cfg(test)]
 #[path = "app_state_details_tests.rs"]
 mod details_tests;
+
+#[cfg(test)]
+#[path = "app_state_history_tests.rs"]
+mod history_tests;

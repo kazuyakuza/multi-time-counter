@@ -59,39 +59,56 @@ to stderr with a non-zero exit and no window.
   egui-free `AppState` over the repositories with `create_timer` (creation IS start;
   validates the initial-time `OffsetSegments` into an `InitialOffset` that backdates the
   start), `apply` (transition), `update_details` (name/comment-only edit; reloads once on
-  success) and `stored_timer_by_id` (in-memory lookup across active ∪ stopped, never a DB
-  read) operations plus the in-memory `has_running_timers`
-  predicate (Tasks 1, 3 and 4); the state keeps a merged
+  success) and `stored_timer_by_id` (in-memory lookup across active ∪ VISIBLE stopped —
+  never a DB read, and never a temp-table row) operations plus the in-memory
+  `has_running_timers`
+  predicate (Tasks 1, 3 and 4); since the 20261214 Task 4 batch the boot DTO
+  `AppStateSources` lives in `app_state_sources.rs` (re-exported from `app/`, public path
+  unchanged) and the History temp table is an egui-free private child module
+  `app_state/history_removals.rs`; the state keeps a merged
   `active_timers_newest_first` view (running ∪ paused, creation id descending)
-   rebuilt only in `reload_from_db`, so pause/resume never moves a card; tab
-  dispatch in `tabs.rs`
-  — selector row (sole tab title — the three inner tab headings were removed by the
-  20261214 Task 3) plus Running (the initial-time HH/MM/SS input row → "New timer"
-  → single merged active list rendered newest first), History
-  (stopped cards ordered newest stop first — `stopped_at DESC, id DESC`, selected by a
-  dedicated stopped-state SQL statement in `statements.rs`; reload-only ordering) and
-  Settings placeholder (Wave 5); `timer_card.rs` renders one
-  card per stored timer with a visual hierarchy (restyled by the 20261214 Task 2
-  batch) — primary live HH:MM:SS elapsed readout in the counter row (left) with the
-  state-valid lifecycle glyph buttons ⏸/▶/⏹ right-aligned and vertically centered
-  (28-point glyphs in 44-point min-size icon buttons, 8-point gap, tooltips and
-  accessibility labels), secondary strong 20-point name + separator and 16-point
-  human-UTC `From:`/`To:` timestamps (From always; To on stopped cards, `-`
-  fallback), tertiary full-word `Info` button alone in a bottom row in every state (a
-  details entry point, never a lifecycle action) — sized from `style.rs`, the
+   rebuilt only in `reload_from_db`, so pause/resume never moves a card; `stopped_timers`
+   is the VISIBLE History list and `reload_from_db` partitions freshly loaded stopped
+   rows against the session temp vector so a reload never unhides a removal; tab
+   dispatch in `tabs.rs`
+   — selector row (sole tab title — the three inner tab headings were removed by the
+   20261214 Task 3) plus Running (the initial-time HH/MM/SS input row → "New timer"
+   → single merged active list rendered newest first), History
+   (stopped cards ordered newest stop first — `stopped_at DESC, id DESC`, selected by a
+   dedicated stopped-state SQL statement in `statements.rs`; reload-only ordering; per-card
+   `Remove` hides a card into the session temp table and a conditional `Restore` row above
+   the scroll area re-opens the confirm modal — rendering-level only, no DB rows are ever
+   deleted; 20261214 Task 4) and
+   Settings placeholder (Wave 5); `timer_card.rs` renders one
+   card per stored timer with a visual hierarchy (restyled by the 20261214 Task 2
+   batch) — primary live HH:MM:SS elapsed readout in the counter row (left) with the
+   state-valid lifecycle glyph buttons ⏸/▶/⏹ right-aligned and vertically centered
+   (28-point glyphs in 44-point min-size icon buttons, 8-point gap, tooltips and
+   accessibility labels), secondary strong 20-point name + separator and 16-point
+   human-UTC `From:`/`To:` timestamps (From always; To on stopped cards, `-`
+   fallback), tertiary bottom action row in one `horizontal_wrapped` line — full-word
+   `Info` first in every state (a details entry point, never a lifecycle action) plus
+   `Remove` on Stopped cards only (20261214 Task 4) — sized from `style.rs`, the
   single source of text-size/spacing/window-sizing constants whose one-shot
   `apply` runs once in `TempusDeckApp::with_state` (boot, never per frame) and
   keeps default egui fonts, colors and theme; the initial-time creation input lives in
   `initial_time_draft.rs` (egui-free transient draft, never persisted, inline tests) and
   `initial_time_input.rs` (thin `DragValue` renderer), with the shell owning the draft
-  across frames and resetting it only after a successful create/save/reload; `debounce.rs`
-  gates clicks per `(timer id, DebounceAction)` — app-level `Transition(TimerAction)` /
-  `OpenInfo` / `SaveDetails` keys leaving the domain `TimerAction` and its transition
-  table untouched — plus an independent creation gate that disables the
-  three segment editors and "New timer" together (Task 1); user actions
-  queue as `TabAction` (incl. `CreateTimer` carrying a copied `OffsetSegments`, `OpenInfo`
-  and `SaveTimerDetails` carrying a click-time `TimerDetailsUpdate` copy) and the
-  shell drains them post-render through the extracted egui-free `action_drain` dispatcher;
+   across frames and resetting it only after a successful create/save/reload; `debounce.rs`
+   gates clicks per `(timer id, DebounceAction)` — app-level `Transition(TimerAction)` /
+   `OpenInfo` / `SaveDetails` / `RemoveHistoryTimer` (Task 4) keys leaving the domain
+   `TimerAction` and its transition
+   table untouched — plus independent global gates: creation (disables the
+   three segment editors and "New timer" together, Task 1) and the two Task 4
+   Restore gates (prompt and confirmation, 300 ms each, never sharing a key);
+   user actions
+   queue as `TabAction` (incl. `CreateTimer` carrying a copied `OffsetSegments`, `OpenInfo`
+   and `SaveTimerDetails` carrying a click-time `TimerDetailsUpdate` copy, and the Task 4
+   trio `RemoveHistoryTimer { timer_id }` / `OpenHistoryRestoreDialog` /
+   `RestoreRemovedHistoryTimers`) and the
+   shell drains them post-render through the extracted egui-free `action_drain` dispatcher
+   (whose param object gained the dialog state; the History arms read no clock and
+   reload at most once);
   while any timer runs the shell schedules its own repaint every
   `TICK_INTERVAL_MS` (250ms) and stays idle otherwise, so readouts tick and the
   debounce re-enable becomes observable (Task 4); sole Unix wall-clock call site
@@ -113,9 +130,12 @@ to stderr with a non-zero exit and no window.
    running cards always show name + human-UTC start date (`From:`), stopped cards always
    show the end date (`To:`), and
    History rows stay fully readonly except name/comment, which are editable only through
-   that row's info window (no inline card editors); `style.rs` adds the four info-window
-   metrics, the amended `CARD_HEIGHT_ESTIMATE` (208, spec R19) and the four derived
-   window-sizing aliases (R15 of the 20261214 Task 1 spec).
+   that row's info window (no inline card editors), and except the session-only
+   Remove/Restore of the 20261214 Task 4 (temp-table visibility, never a DB edit);
+   `style.rs` adds the four info-window
+   metrics, the amended `CARD_HEIGHT_ESTIMATE` (208, spec R19), the four derived
+   window-sizing aliases (R15 of the 20261214 Task 1 spec) and the single Task 4
+   token `HISTORY_ACTION_SPACING` (8, R16 of the 20261214 Task 4 spec).
    Operator-feedback Task 1 (2026-12-14, branch `feat/operator-feedback-batch`) added
    `window_geometry.rs` (egui-free `WindowGeometry` value + versioned
    `v1,<w>,<h>,<x>,<y>` codec stored under settings key `window.geometry`, and
@@ -129,7 +149,22 @@ to stderr with a non-zero exit and no window.
    memory per frame (`capture_geometry_snapshot`, no repaint requests) and writes the
    last one once from `eframe::App::on_exit` (stderr on failure, crash = no write);
    `fit_window_to_content` plus the private `orientation` field is the reserved
-   Wave 5 orientation-switch hook. Planned: dialogs —
+   Wave 5 orientation-switch hook. Operator-feedback Task 4 (2026-12-14) added the
+   session-scoped History Remove/Restore: the temp table is an in-memory
+   `Vec<StoredTimer>` (`app_state/history_removals.rs` child module, fields private)
+   constructed EMPTY at every app open before the boot reload, never persisted and
+   NEVER a DB deletion or schema change; `reload_from_db` partitions loaded stopped
+   rows so removals survive any reload; confirmed Restore drains temp (empty before
+   the read), dedups, sorts stop-timestamp/id descending, then issues ONE
+   reconciliation reload (its `StorageError` ignored — no new error surface);
+   the shell owns the egui-free `HistoryRestoreDialogState`, renders the real
+   `egui::Modal` confirm (`Restore <X> removed timers?`, Yes/No, backdrop/Escape
+   cancel via `should_close()`, one-shot focus on No) between the info windows and
+   the single drain, and its extracted `tempus_deck_app/window.rs` child holds the
+   unchanged sizing/geometry helpers; Remove closes only that timer's info session
+   (drafts discarded, no implicit save) and Restore never reopens it. Repaint
+   cadence, resize behavior and geometry persistence invariants are unchanged.
+   Planned: dialogs —
    exit confirm and crash restore prompt (Wave 4), layout switching (Wave 5).
 - `settings/` (planned, Wave 5) — the user's settings choices (segment visibility, layout
   orientation, exit behavior, hourly-rate defaults). Segment-visibility validation already
@@ -145,13 +180,26 @@ to stderr with a non-zero exit and no window.
 3. Crash checkpoint: storage exists (`CheckpointRepository`). The 5-minute save schedule,
    the clean-exit removal and the startup restore prompt are planned (Wave 4).
 4. UI reads in-memory `AppState` lists every frame (immediate mode); button clicks
-   queue `TabActions` that the shell drains after rendering; frames self-schedule a
+   queue `TabActions` that the shell drains after rendering (after the open info
+   windows and, when open, the History restore modal — Task 4); frames self-schedule a
    250 ms repaint only while a timer runs and stay input-driven otherwise.
 5. Window geometry: one `settings` `get` at boot (`window.geometry` row through
    `WindowGeometryStore`, construction is the sole read) drives restore-first launch
    sizing in `main.rs`/the shell; every frame caches the constrained viewport snapshot
    in memory; `on_exit` performs the single `set` write on clean shutdown only — a
    crash never writes, so the last clean-exit record stays the restore source.
+6. History Remove/Restore (20261214 Task 4, IN-MEMORY ONLY): card `Remove` queues
+   `RemoveHistoryTimer`, whose drain moves the visible stopped row into the
+   `AppState` session temp vector — zero repository calls, DB rows stay untouched;
+   every `reload_from_db()` partitions freshly loaded stopped rows against temp, so a
+   hidden card cannot reappear and temp snapshots refresh from the DB. While temp is
+   non-empty a `Restore` row renders above the History scroll; its click opens the
+   shell's `egui::Modal` confirm (`Restore <X> removed timers?`) with live count, and
+   Yes queues `RestoreRemovedHistoryTimers`: drain temp into the visible list (dedup,
+   stop-timestamp/id-descending sort, temp emptied BEFORE the read) then ONE
+   reconciliation reload; No/Escape/backdrop cancel and keep temp. The temp vector is
+   empty at every app open BY CONSTRUCTION — no persisted removed ids, no shutdown
+   cleanup, no schema/SQL change — so a restart re-shows every persisted stopped row.
 
 ## Boundary Rules
 
@@ -187,9 +235,16 @@ to stderr with a non-zero exit and no window.
 - Repaint cadence rule: one `request_repaint_after(TICK_INTERVAL_MS)` call site, positioned
   after the action drain, requested only while `AppState::has_running_timers()`;
   paused/stopped/empty frames request no repaint.
-- Debounce rule: `DebounceClock` gates every click — keyed per (timer id, action) plus an
-  independent creation gate, 300 ms window; pattern: check `allow` → render enabled/disabled
-  → on click `mark_used` then queue the action.
+- Debounce rule: `DebounceClock` gates every click — keyed per (timer id, action) plus
+  independent global gates (creation, and the two Task 4 History Restore prompt/confirm
+  gates, never sharing a key), 300 ms window; pattern: check `allow` → render
+  enabled/disabled → on click `mark_used` then queue the action.
+- History Remove/Restore rule (20261214 Task 4): the temp table is in-memory session
+  state ONLY — DB rows are never deleted or updated by Remove/Restore, temp is empty at
+  every app open by construction (cleanup-on-app-open policy: no persisted ids, no
+  shutdown cleanup), reloads partition (never unhide), and Restore is drain → dedup →
+  sort → one reconciliation reload. Remove closes only the hidden timer's info window;
+  Restore never reopens one. Conventions detail: `docs/egui-ui-conventions.md` §13.
 - Style rule: all text sizes, card spacing and window-sizing values are `app/style.rs`
   constants — no hard-coded
   sizes in rendering files; `style::apply` mutates only `text_styles` once per app lifetime;
@@ -210,4 +265,5 @@ to stderr with a non-zero exit and no window.
 - No per-frame DB reads: repositories are queried only at boot and on `reload_from_db()`
   after state changes or error recovery; frames read in-memory lists only.
 - Clock discipline: one display `now_unix()` per frame, plus one per drained Create/Apply;
-  OpenInfo/Save read no clock; `clock.rs` remains the sole `SystemTime::now()` call site.
+  OpenInfo/Save and the three History Remove/Restore actions read no clock; `clock.rs`
+  remains the sole `SystemTime::now()` call site.
