@@ -2,26 +2,38 @@
 
 ## Current Work Focus
 
-Wave 3 (full timer lifecycle UI) Tasks 1–5 are **implemented, gate-validated,
-merged to `main` (2026-12-13) and pushed to `origin main`** (Critical Workflow
-Cycle D). The `feat/wave3-timer-lifecycle-ui` branch was deleted; TODO renamed `...-DONE.md`.
-`src/app/` now additionally has: the initial-time (backdating) creation input
-(`initial_time_draft.rs` + `initial_time_input.rs`, reset only on successful create),
-the per-timer info window (`info_window_state.rs` with `info_window_state_tests.rs`,
-`info_window_derived_tests.rs`, `info_window_lifecycle_tests.rs`; thin renderers
-`info_window.rs` + `info_window_details.rs`; name/comment editable in every state,
-readonly details), the name/comment-only `update_details` persistence path, the
-extracted egui-free `ActionDrain` (`action_drain.rs`), generalized debounce keys
-(`Transition`/`OpenInfo`/`SaveDetails`) with the combined creation gate disabling the
-three editors + `New timer` together, and the R7/R19 style constants with
-`CARD_HEIGHT_ESTIMATE` 208. Container gate green (`ALL CHECKS PASSED`, exit 0,
-211 tests). All five tasks are complete and the consolidated 4.5a report now exists at
-`.kilo/plans/20261213-wave3-consolidated-frontend-verification.md` (31 PASS / 0 FAIL,
-35 pending-operator). Remaining: operator Windows GUI validation (OP-1..OP-11 in
-the consolidated 4.5a report, all PENDING); Wave 4 is next.
+The 20261214 operator feedback batch is **COMPLETE** on `feat/operator-feedback-batch`
+(6/6 tasks `[DONE]` in `20261214-todo-1.md`; version 0.2.0; container gate green —
+`ALL CHECKS PASSED`, exit 0, 262 tests). Per-task summary of what landed:
+Task 1 — window-geometry persistence (SQLite restore + monitor clamp) with the
+horizontal/vertical content-fit sizing formulas and resize guards applied only on
+orientation switch; Task 2 — timer-card restyle (smaller bold name, smaller
+Started/Stopped strings relabeled From/To, human-readable dates, right-side icon
+pause/stop/resume buttons); Task 3 — removed the duplicate inner tab headings and
+ordered History newest-first; Task 4 — History Remove/Restore via a session-only
+in-memory temp table (DB rows untouched) plus a real confirm dialog; Task 5 —
+`Pause all` button and the approved FULL Q1 fix (two post-drain repaint sites:
+one immediate repaint iff an accepted change drained + the unchanged RUNNING-only
+250 ms cadence); Task 6 — between-waves version policy, Wave 5 TODO additions
+(About version section + portable settings file beside the exe), the
+`FUTURE-FEATURES` roadmap file, and `brief.md`/`product.md`/`README.md` updates
+(History no longer strictly read-only). Remaining: operator Windows GUI validation
+of the whole batch (all OP checklists PENDING); Wave 4 is next afterward.
 
 ## Recent Changes
 
+- 20261214 operator feedback batch CLOSED on `feat/operator-feedback-batch` (all 6
+  tasks `[DONE]`, version 0.2.0, 262 container tests green). Key commits: `fbfa229`
+  version bump to 0.2.0; Task 1 `5dee2f0` + `261b063` (geometry persistence,
+  orientation sizing formulas, guard/fallback) with `ec691ce` docs; Task 2
+  `d1e8852` (card restyle, From/To human dates, icon buttons); Task 3 `f24e734`
+  (no double titles + History newest-first); Task 4 `403ab19` (History
+  Remove/Restore session temp table + confirm dialog); Task 5 `6428ed0` +
+  `c8b19bd` (`Pause all` + FULL Q1 repaint fix and event-test hardening); Task 6
+  `d698712` + `3747302` (version policy / Wave 5 TODO / roadmap file / brief,
+  product and README updates). Consolidated pending-operator checklists and Q1
+  OP-T5-9 evidence still gate Windows validation; the `dist/` exe is still the
+  pre-batch build and must be rebuilt from this branch.
 - Operator feedback Task 5 4.2–4.4 (2026-12-14): `Pause all` + the approved FULL Q1
   fix implemented per `20261214-feedback-task5-pause-all-q1` (thin private
   `pause_all_button.rs` in the new wrapping Running action row beside `New timer` —
@@ -193,16 +205,17 @@ the consolidated 4.5a report, all PENDING); Wave 4 is next.
 
 ## Immediate Next Steps
 
-1. Operator feedback batch: finish Task 5 (4.5a verification report with V1–V36 and
-   OP-T5-1..9 PENDING, 4.5b adherence report, then the 4.6 TODO/`[DONE]` + artifact
-   commit), then Task 6 (version policy, Wave 5 TODO update, roadmap file,
-   brief/product updates).
-2. Operator: run the Task 5 Windows checklist OP-T5-1..9 (all PENDING; Q1 closes only
-   with dated OP-T5-9 evidence) on a cross-built release exe copied to `dist/`.
-3. Operator: run the consolidated Wave 3 Windows checklist (OP-1..OP-11 in
-   section 4 of `.kilo/plans/20261213-wave3-consolidated-frontend-verification.md`,
-   all currently PENDING) on a cross-built release exe copied to `dist/`.
-4. Wave 4 (checkpoint scheduling/restore) is next.
+1. Operator Windows validation of the 20261214 feedback batch (all PENDING;
+   container success is never GUI evidence). Run the consolidated pending
+   checklists: OP-T1-01..05 (`.kilo/plans/20261214-feedback-task1-frontend-verification.md`
+   §8), OP-T2-1..8, OP-T3-1..5, OP-T4-1..9, OP-T5-1..9 (each in its task's
+   frontend-verification report §).
+2. Q1 closure hinges on dated OP-T5-9 evidence; nothing gets patched during
+   validation.
+3. The fresh operator exe must be rebuilt from `feat/operator-feedback-batch` before
+   validation — the `dist/` exe is still the pre-batch build. Use the cross-build +
+   copy pattern documented in Environment Facts below.
+4. Wave 4 (checkpoint scheduling/restore) is next after operator validation.
 5. Process waves strictly in order (each wave depends on the previous ones).
 6. Do NOT add changelog entries until the working MVP (v1.0.0) exists (Wave 6).
 7. Each wave runs on its own `feat/<name>` branch.
