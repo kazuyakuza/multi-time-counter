@@ -21,6 +21,16 @@
   - Exit behavior selector (the four options from Wave 4, default "notify").
   - Hourly rate mode toggle + default money symbol + default hourly rate (shown
     when the mode is enabled).
+  - An "About" section at the END of the Settings tab showing the app version on
+    a single read-only line: `TempusDeck v<version>`, where `<version>` is the
+    Cargo package version read via `env!("CARGO_PKG_VERSION")` — implemented as
+    part of Wave 5 (the between-waves bump policy means a 0.x.y version exists
+    and is displayed before MVP 1.0.0; do not wait for 1.0.0).
+  - Settings are saved in a FILE next to the .exe (portable settings file beside
+    the executable), in addition to the SQLite `settings` table. The final
+    mechanism (file name/format, path resolution relative to the exe, precedence
+    vs the DB `settings` table) is decided in the Wave 5 4.1 plan, not in this
+    TODO.
 
 ### Task 2: Layout orientation applies to the whole app
 

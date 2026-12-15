@@ -57,4 +57,17 @@ runtime can never run inside the container; runtime/GUI validation of a produced
 
 - Git only on the host; see `docs/how-to-set-up-git.md`.
 - AI agents: `AGENTS.md`, `.agent/WORKFLOWS.md`, `.agent/RULES.md`.
-- Versioning: starts at 0.1.0 (Wave 0); MVP milestone = **1.0.0**.
+
+## Versioning
+
+- The app version starts at 0.1.0 (Wave 0); the MVP milestone is **1.0.0**.
+- **Between-waves bump policy**: the version is bumped at the completion of each
+  wave/batch per semver (patch for fixes, minor for features, major for breaking)
+  — do NOT wait for the MVP 1.0.0 to print a 0.x.y version. The displayed/printed
+  version always comes from the Cargo package version (`Cargo.toml` `version`,
+  read via `env!("CARGO_PKG_VERSION")`), so version displays exist before 1.0.0.
+- Applied so far: 0.1.0 → **0.2.0** at the 2026-12-14 operator feedback batch
+  (commit `fbfa229`).
+- `CHANGELOG.md` stays with an empty reserved `[Unreleased]` until the working
+  MVP (v1.0.0) per the Wave 6 TODO; between-waves bumps do NOT add changelog
+  entries.
