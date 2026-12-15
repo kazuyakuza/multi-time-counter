@@ -2,7 +2,8 @@
 //! over the repositories (`app_state`), tab dispatch (`tabs`), timer cards
 //! (`timer_card`), the action debounce (`debounce`), boot errors (`boot_error`),
 //! the initial-time draft (`initial_time_draft`), the initial-time input renderer
-//! (`initial_time_input`), the per-timer info-window session state
+//! (`initial_time_input`), the Running-tab `Pause all` button renderer
+//! (`pause_all_button`), the per-timer info-window session state
 //! (`info_window_state`), the info-window renderer (`info_window`), its extracted
 //! readonly-details renderer (`info_window_details`), the extracted post-render
 //! action dispatcher (`action_drain`), the visual policy (`style`), the
@@ -28,6 +29,7 @@ mod info_window_details;
 mod info_window_state;
 mod initial_time_draft;
 mod initial_time_input;
+mod pause_all_button;
 mod style;
 mod tabs;
 mod tempus_deck_app;

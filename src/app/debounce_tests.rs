@@ -146,3 +146,40 @@ fn restore_prompt_confirm_creation_and_timer_keys_are_independent() {
     assert!(clock.allow_history_restore_prompt());
     assert!(clock.allow_history_restore());
 }
+
+#[test]
+fn pause_all_gate_has_the_same_300ms_window() {
+    let (mut clock, clock_time) = fake_clock();
+    clock.mark_pause_all_used();
+    advance(&clock_time, 299);
+    assert!(!clock.allow_pause_all());
+    advance(&clock_time, 1);
+    assert!(clock.allow_pause_all());
+}
+
+#[test]
+fn pause_all_gate_is_independent_of_other_gates() {
+    let (mut clock, _) = fake_clock();
+    clock.mark_pause_all_used();
+    assert!(clock.allow_creation());
+    assert!(clock.allow_history_restore_prompt());
+    assert!(clock.allow_history_restore());
+    assert!(clock.allow(1, DebounceAction::Transition(TimerAction::Pause)));
+    assert!(clock.allow(1, DebounceAction::OpenInfo));
+    assert!(clock.allow(1, DebounceAction::SaveDetails));
+    assert!(clock.allow(1, DebounceAction::RemoveHistoryTimer));
+    let markers: [&dyn Fn(&mut DebounceClock); 7] = [
+        &|clock| clock.mark_used(1, DebounceAction::Transition(TimerAction::Pause)),
+        &|clock| clock.mark_used(1, DebounceAction::OpenInfo),
+        &|clock| clock.mark_used(1, DebounceAction::SaveDetails),
+        &|clock| clock.mark_used(1, DebounceAction::RemoveHistoryTimer),
+        &|clock| clock.mark_creation_used(),
+        &|clock| clock.mark_history_restore_prompt_used(),
+        &|clock| clock.mark_history_restore_used(),
+    ];
+    for mark in markers {
+        let (mut other_clock, _) = fake_clock();
+        mark(&mut other_clock);
+        assert!(other_clock.allow_pause_all());
+    }
+}

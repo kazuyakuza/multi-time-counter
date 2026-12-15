@@ -2,12 +2,15 @@
 
 Conventions for future egui waves (3–6), derived from the Wave 2 app shell, the
 Wave 3 info window and the 20261214 operator-feedback batch (window sizing §10,
-card restyle §§4/11/12, History Remove/Restore §13 with amendments to §§3–5/7/8/11).
+card restyle §§4/11/12, History Remove/Restore §13 with amendments to §§3–5/7/8/11,
+and Task 5 `Pause all` + the full Q1 repaint fix — §6 replaced outright, §§3/5/7/8/9
+amended).
 
 ## 1. Purpose
 
 These rules keep new UI work consistent with the structure Wave 2 established: thin
-renderers, egui-free state and logic, running-only repaints, and the container gate.
+renderers, egui-free state and logic, the two-site post-drain repaint rule (§6), and
+the container gate.
 For the full rationale see `.agent/project-info/architecture.md` and the 4.1a spec
 `.kilo/plans/20261209-wave2-app-shell-tabs-frontend-spec.md`.
 
@@ -32,11 +35,12 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   labels single-sourced from `Tab::label()` — never duplicate label strings.
 - Render the selector row OUTSIDE any scroll region so it stays reachable on long lists.
 - Tab content shape: optional creation controls (Running: the initial-time input row
-  above the "New timer" button), then a vertical `egui::ScrollArea` list. No inner tab
+  above the `New timer` + `Pause all` action row — 20261214 Task 5), then a vertical
+  `egui::ScrollArea` list. No inner tab
   headings: the selector row is the sole tab title (20261214 Task 3). Keep creation
   controls outside the scroll region; put only the dynamic rows inside.
 - **Initial-time (backdating) input (Wave 3 Task 1):** on Running only, one
-  `ui.horizontal_wrapped` row sits above "New timer", OUTSIDE the card
+  `ui.horizontal_wrapped` row sits above the Running action row, OUTSIDE the card
   `ScrollArea`: `Initial time:` (Body) then `HH`/`MM`/`SS` labels and `:` separators
   (Monospace), each with a `DragValue` editor. Default is `00:00:00`; HH is `0..=u32::MAX`
   (no day rollover), MM/SS clamp to `0..=59` (no carry into the next segment). The draft
@@ -45,6 +49,17 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   `00:00:00` ONLY after a successful create. Invalid/empty typed text is value-safe (the
   draft keeps the last valid value) — add NO error dialog, toast or inline error label.
   History/Settings get no initial-time controls.
+- **Running action row (20261214 Task 5, spec R1/R2):** after the initial-time row and
+  the existing `INITIAL_TIME_ACTION_SPACING` gap sits ONE `ui.horizontal_wrapped` row:
+  `New timer` first, then `Pause all`, entirely OUTSIDE the card `ScrollArea` (only
+  cards and the exact `No active timers.` label scroll). `Pause all` renders whenever
+  the Running tab renders — empty and paused-only sessions included — and lack of
+  RUNNING timers or a closed gate DISABLES it with default `add_enabled` visuals; it
+  is never hidden. Ordinary frames run only the emptiness check plus one gate
+  predicate; the id capture happens on an accepted click only. No inner heading,
+  confirmation, count or progress label is added, and History/Settings get no
+  Pause-all control. Narrow windows may wrap the row; no custom breakpoint or fixed
+  button width.
 - Wave 5 layout switching must re-render the same content in a different arrangement,
   not fork it into separate tab implementations.
 - **Stable running-list order:** the Running tab renders ONE list = running ∪
@@ -68,8 +83,9 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   `TabView::show` + `show_selector_row` (selector outside the scroll region),
   `render_running_tab` / `render_history_tab` (creation controls → `ScrollArea` for
   Running; conditional `show_restore_controls` row → `ScrollArea` for History),
-  `show_creation_controls` / `show_new_timer_button` and `src/app/initial_time_input.rs`
-  (the initial-time row).
+  `show_creation_controls` / `show_running_action_row` / `show_new_timer_button`,
+  `src/app/pause_all_button.rs` and `src/app/initial_time_input.rs`
+  (the initial-time row and the Task 5 action row).
 
 ## 4. TimerCard composition
 
@@ -137,6 +153,13 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   so opening the prompt cannot disable `Yes` (and vice versa). `No`, Escape, backdrop
   dismissal, tab switching and info-window Close are UI dismissal/navigation and are
   NOT debounced.
+- **Pause-all gate (20261214 Task 5, spec R7):** the Running tab `Pause all` button uses
+  ONE independent global optional-instant gate beside creation and the two Restore gates
+  (`allow_pause_all` / `mark_pause_all_used` on the same 300 ms `DEBOUNCE_WINDOW`).
+  Never a sentinel timer id and never a `DebounceAction` key. Marking Pause all never
+  closes the creation, both Restore, Transition, OpenInfo, SaveDetails or
+  RemoveHistoryTimer gates, and marking any of those never closes Pause all; the button
+  never marks the per-timer Transition gates of the timers it pauses.
 - **Combined creation gate (Wave 3 Task 1):** the one per-frame `allow_creation()` boolean
   feeds ALL creation controls — the three initial-time `DragValue` editors and the
   `New timer` button — through `ui.add_enabled`, so for 300 ms after an accepted click all
@@ -144,10 +167,10 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   never calls `mark_creation_used`; only `New timer` does, once and before queueing the
   copied `OffsetSegments`. Per-timer action gates stay independent.
 - Mandatory pattern for every clickable action: check `allow` / `allow_creation` /
-  `allow_history_restore_prompt` / `allow_history_restore` →
+  `allow_history_restore_prompt` / `allow_history_restore` / `allow_pause_all` →
   render with `ui.add_enabled` → on click call the matching `mark_used` /
   `mark_creation_used` / `mark_history_restore_prompt_used` /
-  `mark_history_restore_used` →
+  `mark_history_restore_used` / `mark_pause_all_used` →
   queue the action (`TabAction`). Never apply the action inline in the renderer.
 - `DebounceClock` is egui-free and uses an injected `Instant` clock for unit tests (moved
   to `src/app/debounce_tests.rs` via `#[path]` when the gate keys were generalized).
@@ -158,23 +181,44 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   `render_remove_button` and `src/app/info_window.rs::render_save_button`
   (OpenInfo/SaveDetails/RemoveHistoryTimer gates) and
   `src/app/tabs.rs::show_creation_controls` / `show_new_timer_button` /
-  `show_restore_controls` and `src/app/history_restore_dialog.rs::render_yes_button`
-  (the creation and the two Restore gates feeding the buttons).
+  `show_restore_controls`, `src/app/history_restore_dialog.rs::render_yes_button`
+  (the creation and the two Restore gates feeding the buttons) and
+  `src/app/pause_all_button.rs::show` (Task 5: `allow_pause_all` → `add_enabled` →
+  `mark_pause_all_used` → queue, with the named `pause_all_enabled` compound predicate).
 
 ## 6. Repaint cadence rule
 
-- Repaint only while running timers exist (`AppState::has_running_timers()`, an in-memory
-  read — never a DB query).
-- Exactly one `request_repaint_after` call site, at `TICK_INTERVAL_MS` (250 ms), placed
-  AFTER the action drain so newly created/resumed timers tick and a stopped last timer
-  does not schedule a pointless frame.
-- Never add periodic repaints for paused/stopped/empty frames; those stay input-driven.
-- The paused-only stale-frame risk is tracked as Q1 in the consolidated report
-  (`.kilo/plans/20261210-wave2-ui-polish-consolidated-frontend-verification.md`) — do not
-  add a blanket repaint to "fix" it.
-- **Real examples:** `src/app/tempus_deck_app.rs::update` (the single post-drain
-  `ctx.request_repaint_after` call site); `src/app/app_state.rs::has_running_timers`
-  (predicate, tested in `src/app/app_state_ticking_tests.rs`).
+Replaced outright by 20261214 Task 5 (spec R18–R24 — the approved full Q1 fix). The
+shell has exactly TWO application repaint call sites, both AFTER the action drain, in
+this order:
+
+- Keep the single post-render action drain. `ActionDrain::drain` returns `repaint_required`, true iff at least one accepted Create/Apply, row-moving History Remove, or nonempty History Restore ran; all excluded/no-op outcomes are false.
+- Immediately after the drain, call `ctx.request_repaint()` exactly once iff `repaint_required` is true. This supplies one follow-up frame for state drained after rendering.
+- Keep the separate sole `request_repaint_after(TICK_INTERVAL_MS)` call site after that immediate request, guarded by `AppState::has_running_timers()`.
+- Never request an immediate repaint for OpenInfo, SaveTimerDetails, OpenHistoryRestoreDialog, rejected/stale/no-op actions, or an empty drain. Never add an unconditional per-frame repaint or a paused/stopped/empty periodic cadence.
+- A follow-up frame with an empty queue and no RUNNING timers requests no repaint, so the immediate request cannot busy-loop. Clock discipline remains one display read plus one per drained Create/Apply.
+
+Per-action matrix summary (spec R18, OR-accumulated in queue order — never short-circuit,
+never an action-variant pre-scan): accepted `CreateTimer` → `true`; accepted `Apply` →
+`true`; `RemoveHistoryTimer` that moved a visible row → `true`; `RestoreRemovedHistoryTimers`
+with nonzero pre-drain removed count → `true` (even if the ignored reconciliation reload
+later fails); rejected/failed/stale/unknown outcomes, repeated/no-row-moved Remove,
+empty-temp Restore, `OpenInfo` (accepted, idempotent or unknown), `SaveTimerDetails`
+(success or failure), `OpenHistoryRestoreDialog` and an empty drain → `false`.
+
+`OpenInfo`, `SaveTimerDetails` and `OpenHistoryRestoreDialog` mutate session state only
+after their renderers already ran and are deliberately NOT guaranteed a same-frame
+repaint (spec R20 exclusions) — never "fix" them locally, never reorder the renderers.
+No `request_discard`, no timer/thread, no unconditional request, no Pause-all-only
+predicate is permitted.
+
+- Q1 (paused-only stale-frame risk) is addressed by the accepted-change immediate repaint
+  implemented 2026-12-14; Windows operator confirmation is PENDING (OP-T5-9). Container
+  evidence is not runtime proof.
+- **Real examples:** `src/app/tempus_deck_app.rs::update` (the TWO post-drain call
+  sites: guarded immediate `ctx.request_repaint()` then the RUNNING-only 250 ms
+  `ctx.request_repaint_after`); `src/app/app_state.rs::has_running_timers` (predicate,
+  tested in `src/app/app_state_ticking_tests.rs`).
 
 ## 7. Immediate-mode data flow
 
@@ -183,7 +227,9 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   shell `update` order is fixed: one-shot sizing (restore-first, §10) → in-memory
   geometry snapshot capture (§10) → one display `now_unix()` → cards →
   currently open info windows (same frame `now`) → History restore modal, only while
-  open (20261214 Task 4, §13) → one action drain → running-only repaint.
+  open (20261214 Task 4, §13) → one action drain returning `repaint_required` → one
+  immediate `ctx.request_repaint()` iff the drain returned `repaint_required` →
+  running-only 250 ms cadence (20261214 Task 5, §6).
 - NO direct DB writes from UI code: all writes go through `AppState` → `TimerRepository`.
 - NO per-frame DB reads: DB access only at boot and on `reload_from_db()` after state
   changes or error recovery, plus the window-geometry boot `get` and single clean-exit
@@ -208,9 +254,19 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   `StorageError` ignored under the no-new-error-surface policy, §13) and synchronizes
   info windows exactly once. The shell renders the modal after info windows and before
   the single drain.
+- **Pause all (20261214 Task 5):** NO new `TabAction` variant — the button queues one
+  existing `Apply(Pause)` per click-time RUNNING id, taken from
+  `AppState::running_timers()` only, in ascending persisted-creation (`ORDER BY id`)
+  slice order — not the visual newest-first card order. Each action keeps the existing
+  per-Apply drain timestamp, persisted transition and canonical reload. A stale or
+  invalid Pause (stopped/paused between click and its turn) errors, rolls back only
+  that timer's transaction and the drain continues with the remaining actions: no
+  bulk rollback, no all-or-nothing atomicity, no new error surface. The accepted
+  changes are what set §6's `repaint_required`.
 - **Real examples:** `src/app/app_state.rs` (egui-free state; writes only via
-  `TimerRepository`), `src/app/action_drain.rs::ActionDrain::drain` (post-render drain +
-  defensive reload, extracted from the shell), `src/app/clock.rs::now_unix` (the only `SystemTime::now()` site —
+  `TimerRepository`),   `src/app/action_drain.rs::ActionDrain::drain` (post-render drain returning
+  `repaint_required` — Task 5 §6 — plus defensive reload, extracted from the shell),
+  `src/app/clock.rs::now_unix` (the only `SystemTime::now()` site —
   `src/app/debounce.rs`'s injected `Instant` clock is the sanctioned monotonic exception
   for click gates).
 
@@ -219,7 +275,8 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
 - egui-free logic (app state, debounce) carries its own tests: inline `#[cfg(test)]` or
   `#[path]` split files, with in-memory SQLite like `persistence/tests/`.
 - Rendering files (`tabs.rs`, `timer_card.rs`, `tempus_deck_app.rs`, `initial_time_input.rs`,
-  `info_window.rs`, `info_window_details.rs`, `history_restore_dialog.rs`)
+  `info_window.rs`, `info_window_details.rs`, `history_restore_dialog.rs`,
+  `pause_all_button.rs`)
   stay thin and untested; their egui-free logic lives in `info_window_state.rs` /
   `action_drain.rs` / `history_restore_dialog_state.rs`, so window behavior is testable
   without an egui context (sessions even
@@ -237,28 +294,42 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   through the shared `src/app/app_state_test_helpers.rs`),
   `src/app/action_drain_history_tests.rs` (Task 4 drain integration, declared from
   `src/app/action_drain.rs`; local fixtures because the app_state test helpers are
-  unreachable from this module), `src/app/history_restore_dialog_state_tests.rs`
+  unreachable from this module), `src/app/action_drain_pause_all_tests.rs` (Task 5
+  Pause-all drain integration) + its sibling fixture module
+  `src/app/action_drain_pause_all_test_helpers.rs`, and
+  `src/app/action_drain_repaint_tests.rs` (Task 5 accepted-change repaint
+  classification per §6) + its nested `#[path]` child
+  `src/app/action_drain_repaint_test_helpers.rs` — the Task 5 modules are declared
+  from `src/app/action_drain.rs` (the repaint helper from its test file) with local
+  in-memory fixtures,
+  `src/app/history_restore_dialog_state_tests.rs`
   (Task 4 dialog state, declared from `src/app/history_restore_dialog_state.rs`),
   `src/app/info_window_state_tests.rs` +
   `src/app/info_window_derived_tests.rs` (declared from `src/app/info_window_state.rs`),
   `src/app/info_window_lifecycle_tests.rs` (nested `#[path]` child declared from
   `src/app/info_window_state_tests.rs`) and `src/app/debounce_tests.rs` (declared from
   `src/app/debounce.rs`; the former inline tests moved out to respect the 200-line file
-  rule); persistence coverage in
+  rule; incl. the Task 5 Pause-all 300 ms boundary and cross-gate independence);
+  persistence coverage in
   `src/persistence/tests/timer_details_update_tests.rs`; inline `#[cfg(test)] mod tests` in
   `src/app/clock.rs`, `src/app/data_dir.rs`,
   `src/app/initial_time_draft.rs`. `src/app/tabs.rs`,
   `src/app/timer_card.rs`, `src/app/initial_time_input.rs`, `src/app/info_window.rs`,
-  `src/app/info_window_details.rs`, `src/app/history_restore_dialog.rs` and
+  `src/app/info_window_details.rs`, `src/app/history_restore_dialog.rs`,
+  `src/app/pause_all_button.rs` and
   `src/app/tempus_deck_app.rs` carry no tests by design.
 
 ## 9. Known gaps / observations
 
 - `scripts/dev-checks.sh:45` runs clippy WITHOUT `--all-targets`, so `#[cfg(test)]` code
   is not linted. This is a known gap for a future wave — do not fix it ad hoc in a UI task.
-- The paused-only stale-frame risk (Q1) is escalated in the consolidated report's issues
-  register (`.kilo/plans/20261210-wave2-ui-polish-consolidated-frontend-verification.md`); any fix
-  needs a planner-approved amendment plus a full gate rerun.
+- The paused-only stale-frame risk (Q1, escalated in the consolidated report's issues
+  register `.kilo/plans/20261210-wave2-ui-polish-consolidated-frontend-verification.md`)
+  has its planner-approved FULL amendment implemented 2026-12-14 (Task 5): the
+  accepted-change immediate repaint of §6. Q1 stays OPEN until Windows operator
+  confirmation OP-T5-9 passes — container tests prove classification/wiring, not frame
+  delivery — and a reproduced stale frame must be recorded, NOT patched during
+  validation.
 
 ## 10. Window sizing rule
 

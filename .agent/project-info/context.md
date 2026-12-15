@@ -22,6 +22,50 @@ the consolidated 4.5a report, all PENDING); Wave 4 is next.
 
 ## Recent Changes
 
+- Operator feedback Task 5 4.2–4.4 (2026-12-14): `Pause all` + the approved FULL Q1
+  fix implemented per `20261214-feedback-task5-pause-all-q1` (thin private
+  `pause_all_button.rs` in the new wrapping Running action row beside `New timer` —
+  always rendered, disabled without RUNNING timers via the named `pause_all_enabled`
+  predicate, click-time `running_timers()` ids queued as one existing `Apply(Pause)`
+  each in ascending-creation slice order, no new `TabAction`/`DebounceAction`/style
+  token, `app_state.rs`/`style.rs` untouched; independent global 300 ms
+  `allow_pause_all`/`mark_pause_all_used` gate; `ActionDrain::drain` now returns the
+  R18 `repaint_required` accepted-change flag and the shell has exactly TWO post-drain
+  repaint sites — one immediate `ctx.request_repaint()` iff an accepted change
+  drained, then the unchanged RUNNING-only 250 ms cadence, so no idle busy-loop;
+  OpenInfo/SaveDetails/dialog-open stay excluded and are NOT same-frame guaranteed
+  per R20); 12 new egui-free tests across `debounce_tests` (2) /
+  `action_drain_pause_all_tests` (3) / `action_drain_repaint_tests` (7, with its
+  nested helper module) declared from `action_drain.rs`; docs refreshed (conventions
+  §6 REPLACED with the two-site rule + §§3/5/7/8/9 amended, project-structure,
+  architecture); gate green (`ALL CHECKS PASSED`, exit 0, 262 tests). Q1 status:
+  full fix implemented; OP-T5-1..9 stay PENDING for the operator Windows GUI pass
+  (container success is never GUI evidence; the 4.5a verification report carries the
+  V1–V36 evidence, Q1 closes only on OP-T5-9). Next is 4.5a verification and 4.5b
+  adherence, plan/spec/review artifacts commit at 4.6. The uncommitted 4.1a spec
+  entries below stay in this file and land with this task's code+docs commit.
+- Operator feedback Task 5 4.1a amendment (2026-12-14): the user approved the full
+  Q1 fix, superseding Q1-A1. Amended
+  `.kilo/plans/20261214-feedback-task5-pause-all-frontend-spec.md` with R17–R24,
+  V27–V36 and OP-T5-9: the existing post-render drain now must return an
+  accepted-change flag, the shell requests one immediate follow-up only for accepted
+  Create/Apply/History-list mutations, and the RUNNING-only 250 ms cadence stays
+  independent. Empty/no-op/excluded drains cannot self-schedule; OpenInfo,
+  SaveDetails and OpenHistoryRestoreDialog exclusions are documented precisely.
+  Pause-all R1–R16/V1–V26/OP-T5-1..8 remain unchanged apart from the stated Q1
+  precedence. Q1 remains OPEN pending Windows OP-T5-9. Specification-only: no
+  `src/` changes or gate run; next is Task 5 4.1b planning.
+- Operator feedback Task 5 4.1a (2026-12-14): created
+  `.kilo/plans/20261214-feedback-task5-pause-all-frontend-spec.md` with R1–R16,
+  V1–V26 and OP-T5-1..8. It pins a thin private `pause_all_button.rs` beside
+  `New timer`, the existing RUNNING-only `running_timers()` slice (no AppState
+  change), ascending-id `Apply(Pause)` actions, stale-transition drain behavior,
+  an independent global 300 ms gate, cap-safe drain/debounce tests and operator
+  checks. Static Q1 analysis confirms Pause-all reaches the same
+  last-running→no-running post-drain risk; Q1 remains unreproduced/open, and the
+  proposed Q1-A1 immediate post-Apply repaint requires explicit planner approval
+  in 4.1b. This was specification-only: no `src/` changes or gate run; next is
+  Task 5 4.1b planning.
 - Operator feedback Task 4 4.2–4.4 (2026-12-14): History Remove/Restore implemented
   per `20261214-feedback-task4-history-remove-restore` (session-only in-memory temp
   vector in the new private child `app_state/history_removals.rs` — DB rows never
@@ -135,7 +179,11 @@ the consolidated 4.5a report, all PENDING); Wave 4 is next.
 - Known open items: Q1 stale-frame hypothesis (paused-only session → click
   Stop once → idle → card disappearance must not need another interaction;
   OPEN/ESCALATED — do NOT fix silently; correct fix needs a planner amendment
-  to the update() arrangement), sizing estimate-drift + monitor-None accepted
+  to the update() arrangement). Planner amendment approved 2026-12-14: full fix
+  IMPLEMENTED in Task 5 — the accepted-change immediate repaint of spec R17–R24
+  (two post-drain repaint sites, §6 of the conventions). Q1 stays OPEN pending
+  Windows operator confirmation (OP-T5-9) — container tests are not runtime proof
+  and nothing gets patched during validation; sizing estimate-drift + monitor-None accepted
   risks with escalation rules (never local-constant tuning), README.md stale
   notes at ~lines 141/178 (Wave 6 pass), `scripts/dev-checks.sh` clippy runs
   WITHOUT `--all-targets` (test code not linted — recorded, conventions §9),
@@ -145,14 +193,20 @@ the consolidated 4.5a report, all PENDING); Wave 4 is next.
 
 ## Immediate Next Steps
 
-1. Operator: run the consolidated Wave 3 Windows checklist (OP-1..OP-11 in
+1. Operator feedback batch: finish Task 5 (4.5a verification report with V1–V36 and
+   OP-T5-1..9 PENDING, 4.5b adherence report, then the 4.6 TODO/`[DONE]` + artifact
+   commit), then Task 6 (version policy, Wave 5 TODO update, roadmap file,
+   brief/product updates).
+2. Operator: run the Task 5 Windows checklist OP-T5-1..9 (all PENDING; Q1 closes only
+   with dated OP-T5-9 evidence) on a cross-built release exe copied to `dist/`.
+3. Operator: run the consolidated Wave 3 Windows checklist (OP-1..OP-11 in
    section 4 of `.kilo/plans/20261213-wave3-consolidated-frontend-verification.md`,
    all currently PENDING) on a cross-built release exe copied to `dist/`.
-2. Wave 4 (checkpoint scheduling/restore) is next.
-3. Process waves strictly in order (each wave depends on the previous ones).
-4. Do NOT add changelog entries until the working MVP (v1.0.0) exists (Wave 6).
-5. Each wave runs on its own `feat/<name>` branch.
-6. Wave 3 must read `docs/egui-ui-conventions.md` and
+4. Wave 4 (checkpoint scheduling/restore) is next.
+5. Process waves strictly in order (each wave depends on the previous ones).
+6. Do NOT add changelog entries until the working MVP (v1.0.0) exists (Wave 6).
+7. Each wave runs on its own `feat/<name>` branch.
+8. Wave 3 must read `docs/egui-ui-conventions.md` and
    `.agent/project-info/architecture.md` "Working Notes for AI Agents"
    (repaint cadence, debounce, stable ordering, window sizing, style policy, gate).
 

@@ -1,7 +1,8 @@
 //! Per-action debounce gate: an accepted click disables its button for
 //! `BUTTON_DEBOUNCE_MS` wall-clock milliseconds. Button gates are keyed per
-//! `(timer id, action)`; the creation button and the two independent Restore
-//! gates (prompt and confirmation) each have their own global gate.
+//! `(timer id, action)`; the creation button, the two independent Restore
+//! gates (prompt and confirmation) and the Pause-all button each have their own
+//! global gate (Task 5).
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -31,6 +32,7 @@ pub struct DebounceClock {
     creation_last_used: Option<Instant>,
     history_restore_prompt_last_used: Option<Instant>,
     history_restore_last_used: Option<Instant>,
+    pause_all_last_used: Option<Instant>,
     now_fn: NowFn,
 }
 
@@ -47,6 +49,7 @@ impl DebounceClock {
             creation_last_used: None,
             history_restore_prompt_last_used: None,
             history_restore_last_used: None,
+            pause_all_last_used: None,
             now_fn: Box::new(Instant::now),
         }
     }
@@ -58,6 +61,7 @@ impl DebounceClock {
             creation_last_used: None,
             history_restore_prompt_last_used: None,
             history_restore_last_used: None,
+            pause_all_last_used: None,
             now_fn,
         }
     }
@@ -100,6 +104,17 @@ impl DebounceClock {
 
     pub fn mark_history_restore_used(&mut self) {
         self.history_restore_last_used = Some((self.now_fn)());
+    }
+
+    /// `true` while the Pause-all button may be pressed again (independent global
+    /// gate; Task 5 spec R7 — never a sentinel timer id, never a DebounceAction key).
+    pub fn allow_pause_all(&self) -> bool {
+        self.pause_all_last_used
+            .is_none_or(|last_used| self.gate_open(last_used))
+    }
+
+    pub fn mark_pause_all_used(&mut self) {
+        self.pause_all_last_used = Some((self.now_fn)());
     }
 
     fn gate_open(&self, last_used: Instant) -> bool {

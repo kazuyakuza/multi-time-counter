@@ -1,7 +1,8 @@
 //! The eframe application shell: `with_state` receives the preloaded app state;
 //! `update` renders tabs, info windows and the History restore modal, drains
-//! actions and schedules ticks; the extracted window-sizing/geometry helpers
-//! live in the private `window` child module.
+//! actions, requests one immediate follow-up frame for an accepted change and
+//! keeps the running-only tick cadence; the extracted window-sizing/geometry
+//! helpers live in the private `window` child module.
 
 mod window;
 
@@ -55,14 +56,14 @@ impl TempusDeckApp {
         }
     }
 
-    fn drain_actions(&mut self, actions: Vec<TabAction>) {
+    fn drain_actions(&mut self, actions: Vec<TabAction>) -> bool {
         let mut drain = ActionDrain {
             app_state: &mut self.app_state,
             initial_time_draft: &mut self.initial_time_draft,
             info_windows: &mut self.info_windows,
             history_restore_dialog: &mut self.history_restore_dialog,
         };
-        drain.drain(actions);
+        drain.drain(actions)
     }
 
     fn show_info_windows(
@@ -120,10 +121,17 @@ impl eframe::App for TempusDeckApp {
         });
         self.show_info_windows(ctx, now, &mut actions);
         self.show_history_restore_dialog(ctx, &mut actions);
-        self.drain_actions(actions);
-        // Repaint-on-tick (D5): scheduled only while at least one timer runs, at
-        // TICK_INTERVAL_MS (~4 Hz); paused/stopped/empty frames stay idle. This
-        // cadence is what makes debounce re-enable observable without user input.
+        let repaint_required = self.drain_actions(actions);
+        // Task 5 spec R19: ONE immediate follow-up frame for an accepted change the
+        // drain classified in the R18 matrix, then the unchanged running-only cadence.
+        if repaint_required {
+            ctx.request_repaint();
+        }
+        // Repaint-on-tick (D5): the periodic request is scheduled only while at
+        // least one timer runs, at TICK_INTERVAL_MS (~4 Hz); apart from the
+        // accepted-change immediate request above, paused/stopped/empty frames
+        // stay input-driven. This cadence is what makes debounce re-enable
+        // observable without user input.
         if self.app_state.has_running_timers() {
             ctx.request_repaint_after(Duration::from_millis(TICK_INTERVAL_MS));
         }

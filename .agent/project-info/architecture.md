@@ -3,7 +3,8 @@
 > **Status (Wave 3 complete):** the timer domain model, time helpers, SQLite persistence
 > core and the `app/` egui shell are implemented and unit-tested — shell, three tabs
 > (Running / History / Settings), timer cards with state-valid debounced actions, live
-> ticking via running-only repaint, the initial-time (backdating) creation input, and the
+> ticking via the running-only cadence plus the 20261214 Task 5 accepted-change
+> immediate repaint, the initial-time (backdating) creation input, and the
 > per-timer info window (name/comment editing in every state; all other data readonly,
 > especially once stopped). The settings module (`settings/`), the crash-checkpoint
 > scheduler and Windows packaging remain planned. Scope source of truth: `brief.md`.
@@ -71,9 +72,11 @@ to stderr with a non-zero exit and no window.
    is the VISIBLE History list and `reload_from_db` partitions freshly loaded stopped
    rows against the session temp vector so a reload never unhides a removal; tab
    dispatch in `tabs.rs`
-   — selector row (sole tab title — the three inner tab headings were removed by the
-   20261214 Task 3) plus Running (the initial-time HH/MM/SS input row → "New timer"
-   → single merged active list rendered newest first), History
+    — selector row (sole tab title — the three inner tab headings were removed by the
+    20261214 Task 3) plus Running (the initial-time HH/MM/SS input row → one wrapping
+    action row with "New timer" then the 20261214 Task 5 "Pause all" button (thin
+    `pause_all_button.rs` renderer, always present, disabled without RUNNING timers)
+    → single merged active list rendered newest first), History
    (stopped cards ordered newest stop first — `stopped_at DESC, id DESC`, selected by a
    dedicated stopped-state SQL statement in `statements.rs`; reload-only ordering; per-card
    `Remove` hides a card into the session temp table and a conditional `Restore` row above
@@ -98,20 +101,32 @@ to stderr with a non-zero exit and no window.
    gates clicks per `(timer id, DebounceAction)` — app-level `Transition(TimerAction)` /
    `OpenInfo` / `SaveDetails` / `RemoveHistoryTimer` (Task 4) keys leaving the domain
    `TimerAction` and its transition
-   table untouched — plus independent global gates: creation (disables the
-   three segment editors and "New timer" together, Task 1) and the two Task 4
-   Restore gates (prompt and confirmation, 300 ms each, never sharing a key);
+    table untouched — plus independent global gates: creation (disables the
+    three segment editors and "New timer" together, Task 1), the two Task 4
+    Restore gates (prompt and confirmation, 300 ms each, never sharing a key) and the
+    Task 5 Pause-all gate (`allow_pause_all`/`mark_pause_all_used`, same 300 ms window,
+    never a sentinel timer id nor a `DebounceAction` key);
    user actions
    queue as `TabAction` (incl. `CreateTimer` carrying a copied `OffsetSegments`, `OpenInfo`
    and `SaveTimerDetails` carrying a click-time `TimerDetailsUpdate` copy, and the Task 4
    trio `RemoveHistoryTimer { timer_id }` / `OpenHistoryRestoreDialog` /
    `RestoreRemovedHistoryTimers`) and the
-   shell drains them post-render through the extracted egui-free `action_drain` dispatcher
-   (whose param object gained the dialog state; the History arms read no clock and
-   reload at most once);
-  while any timer runs the shell schedules its own repaint every
-  `TICK_INTERVAL_MS` (250ms) and stays idle otherwise, so readouts tick and the
-  debounce re-enable becomes observable (Task 4); sole Unix wall-clock call site
+    shell drains them post-render through the extracted egui-free `action_drain` dispatcher
+    (whose param object gained the dialog state; the History arms read no clock and
+    reload at most once); Task 5 adds no `TabAction` variant — its `Pause all` button
+    queues one existing `Apply(Pause)` per click-time `running_timers()` id in ascending
+    persisted-creation (`ORDER BY id`) slice order — and the drain now returns the
+    `repaint_required` accepted-change flag per the R18 matrix (accepted Create/Apply,
+    row-moving Remove, nonempty Restore true; OpenInfo/SaveDetails/dialog-open and every
+    rejected/stale/no-op/empty outcome false; OR-accumulated in queue order, never
+    short-circuited);
+   after the drain the shell has exactly TWO repaint call sites (Task 5 Q1 fix):
+   one immediate `ctx.request_repaint()` iff the drain returned `repaint_required`, then
+   the sole periodic `request_repaint_after(TICK_INTERVAL_MS)` (250ms) still guarded by
+   `has_running_timers()` — so readouts tick and the debounce re-enable stays observable
+   (Task 4), while a paused/stopped/empty frame without an accepted change requests
+   nothing and an empty follow-up requests zero repaints (no busy-loop); sole Unix
+   wall-clock call site
   (`clock.rs`; click gates use `debounce.rs`'s `Instant`, injectable in tests) and
   data-dir resolution (`data_dir.rs`); the per-timer info window (Wave 3 Task 2) lives in
   `info_window_state.rs` (egui-free `InfoWindows`/`InfoWindowSession`: at most one window
@@ -161,10 +176,27 @@ to stderr with a non-zero exit and no window.
    `egui::Modal` confirm (`Restore <X> removed timers?`, Yes/No, backdrop/Escape
    cancel via `should_close()`, one-shot focus on No) between the info windows and
    the single drain, and its extracted `tempus_deck_app/window.rs` child holds the
-   unchanged sizing/geometry helpers; Remove closes only that timer's info session
-   (drafts discarded, no implicit save) and Restore never reopens it. Repaint
-   cadence, resize behavior and geometry persistence invariants are unchanged.
-   Planned: dialogs —
+    unchanged sizing/geometry helpers; Remove closes only that timer's info session
+    (drafts discarded, no implicit save) and Restore never reopens it. Resize behavior
+    and geometry persistence invariants were unchanged; the repaint arrangement was
+    amended later by Task 5 (next paragraph).
+    Operator-feedback Task 5 (2026-12-14) added the Running-tab `Pause all` button:
+    a thin private `pause_all_button.rs` renderer in one wrapping action row beside
+    `New timer`, always present, disabled (default `add_enabled` visuals) without
+    RUNNING timers or while its independent global 300 ms gate is closed, the compound
+    enabled predicate behind the named `pause_all_enabled` helper; an accepted click
+    marks the gate, then queues one existing `Apply(Pause)` per click-time
+    `running_timers()` id in ascending persisted-creation slice order — stale/duplicate
+    Pauses error, roll back only that timer's transaction and the drain continues (no
+    bulk path, no new `TabAction`/`DebounceAction`/style token; `app_state.rs` and
+    `style.rs` untouched). Task 5 also carries the approved FULL Q1 fix (spec R17–R24):
+    `ActionDrain::drain` returns the `repaint_required` accepted-change classification
+    and the shell requests one immediate follow-up frame iff true — the two-site
+    repaint rule above — while OpenInfo/SaveDetails/dialog-open stay deliberately
+    excluded from same-frame visibility (R20). Q1 status: full fix implemented
+    2026-12-14; operator confirmation pending (OP-T5-9) — container tests prove
+    classification/wiring, not frame delivery.
+    Planned: dialogs —
    exit confirm and crash restore prompt (Wave 4), layout switching (Wave 5).
 - `settings/` (planned, Wave 5) — the user's settings choices (segment visibility, layout
   orientation, exit behavior, hourly-rate defaults). Segment-visibility validation already
@@ -174,15 +206,22 @@ to stderr with a non-zero exit and no window.
 
 1. User action (button) → domain method (`pause`, `resume`, `stop`) → state transition
    and new event in memory → `TimerRepository::apply_transition` writes the change and
-   its event row in one step.
+   its event row in one step. Task 5's `Pause all` reuses this exact path: N queued
+   `Apply(Pause)` actions (one per click-time RUNNING id), each with its own drain
+   timestamp, persistence and reload.
 2. Timestamps are written to SQLite at every state change; elapsed time is always
    recomputed from stored timestamps (app close/crash safe).
 3. Crash checkpoint: storage exists (`CheckpointRepository`). The 5-minute save schedule,
    the clean-exit removal and the startup restore prompt are planned (Wave 4).
 4. UI reads in-memory `AppState` lists every frame (immediate mode); button clicks
    queue `TabActions` that the shell drains after rendering (after the open info
-   windows and, when open, the History restore modal — Task 4); frames self-schedule a
-   250 ms repaint only while a timer runs and stay input-driven otherwise.
+   windows and, when open, the History restore modal — Task 4) in a single drain
+   returning the R18 `repaint_required` classification (Task 5). The shell then makes
+   exactly two post-drain repaint requests: one immediate `ctx.request_repaint()` iff
+   an accepted Create/Apply, row-moving History Remove or nonempty History Restore
+   drained (never for OpenInfo/SaveDetails/dialog-open, rejected/stale/no-op or empty
+   drains), then the sole periodic 250 ms request while a timer runs; a frame without
+   an accepted change and without RUNNING timers requests nothing, so no busy-loop.
 5. Window geometry: one `settings` `get` at boot (`window.geometry` row through
    `WindowGeometryStore`, construction is the sole read) drives restore-first launch
    sizing in `main.rs`/the shell; every frame caches the constrained viewport snapshot
@@ -232,13 +271,20 @@ to stderr with a non-zero exit and no window.
   put validation in `domain/`/`time/` and SQL text only in `persistence/`.
 - Gate: any `src/` change must pass the container harness `scripts/dev-checks.sh` (fmt-check,
   check, test, clippy). The host has no Cargo — see `docs/build.md`.
-- Repaint cadence rule: one `request_repaint_after(TICK_INTERVAL_MS)` call site, positioned
-  after the action drain, requested only while `AppState::has_running_timers()`;
-  paused/stopped/empty frames request no repaint.
+- Repaint cadence rule (replaced by the 20261214 Task 5 full Q1 fix): the single
+  post-render drain returns `repaint_required` (R18 matrix) and the shell has exactly
+  TWO post-drain repaint call sites, in order: one `ctx.request_repaint()` iff
+  `repaint_required` is true, then the sole `request_repaint_after(TICK_INTERVAL_MS)`
+  still guarded by `AppState::has_running_timers()`. Never request an immediate repaint
+  for OpenInfo/SaveTimerDetails/OpenHistoryRestoreDialog, rejected/stale/no-op actions
+  or an empty drain; apart from that accepted-change immediate request,
+  paused/stopped/empty frames stay input-driven, and an empty follow-up frame requests
+  zero repaints (cannot busy-loop). Conventions detail:
+  `docs/egui-ui-conventions.md` §6.
 - Debounce rule: `DebounceClock` gates every click — keyed per (timer id, action) plus
-  independent global gates (creation, and the two Task 4 History Restore prompt/confirm
-  gates, never sharing a key), 300 ms window; pattern: check `allow` → render
-  enabled/disabled → on click `mark_used` then queue the action.
+  independent global gates (creation, the two Task 4 History Restore prompt/confirm
+  gates and the Task 5 Pause-all gate, never sharing a key), 300 ms window; pattern:
+  check `allow` → render enabled/disabled → on click `mark_used` then queue the action.
 - History Remove/Restore rule (20261214 Task 4): the temp table is in-memory session
   state ONLY — DB rows are never deleted or updated by Remove/Restore, temp is empty at
   every app open by construction (cleanup-on-app-open policy: no persisted ids, no

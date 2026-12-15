@@ -2,7 +2,8 @@
 //! three tab contents — Running lists running+paused timers as cards, History
 //! lists stopped cards with session-only Remove and a conditional Restore row,
 //! Settings is a Wave 5 placeholder. The Running tab hosts the initial-time input
-//! row above the "New timer" action. Layout switching reuses this content in Wave 5.
+//! row above the `New timer` + `Pause all` action row (Task 5). Layout switching
+//! reuses this content in Wave 5.
 
 use eframe::egui;
 
@@ -10,6 +11,7 @@ use super::app_state::AppState;
 use super::debounce::DebounceClock;
 use super::initial_time_draft::InitialTimeDraft;
 use super::initial_time_input::InitialTimeInput;
+use super::pause_all_button::PauseAllButton;
 use super::style;
 use super::timer_card::TimerCard;
 use crate::domain::{OffsetSegments, TimerAction, UnixSeconds};
@@ -115,7 +117,22 @@ impl<'a> TabView<'a> {
         };
         input.show(ui);
         ui.add_space(style::INITIAL_TIME_ACTION_SPACING);
-        self.show_new_timer_button(ui, creation_enabled);
+        self.show_running_action_row(ui, creation_enabled);
+    }
+
+    /// Task 5 (spec R1): one wrapping action row between the initial-time input
+    /// and the card `ScrollArea` — `New timer` first, then `Pause all`. The whole
+    /// row stays OUTSIDE the scroll region.
+    fn show_running_action_row(&mut self, ui: &mut egui::Ui, creation_enabled: bool) {
+        ui.horizontal_wrapped(|row_ui| {
+            self.show_new_timer_button(row_ui, creation_enabled);
+            let mut pause_all = PauseAllButton {
+                running_timers: self.app_state.running_timers(),
+                debounce: &mut *self.debounce,
+                actions: &mut *self.actions,
+            };
+            pause_all.show(row_ui);
+        });
     }
 
     fn show_new_timer_button(&mut self, ui: &mut egui::Ui, enabled: bool) {
