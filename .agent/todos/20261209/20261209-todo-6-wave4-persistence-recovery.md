@@ -26,7 +26,7 @@
   pop-up offering to **restore running timers**; the mechanism refines the brief's
   crash-safety note (document the final chosen mechanism in `architecture.md`).
 
-### Task 3: Exit behavior setting (data + logic)
+### Task 3: Exit behavior setting (data + logic) [DONE]
 
 - Implement the exit-behavior setting storage (enabled by default = "notify before
   close") with the four options from the brief:
