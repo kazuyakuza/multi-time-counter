@@ -40,7 +40,7 @@
 - (UI settings controls for this option arrive in Wave 5; here the setting must be
   functional with the default value and persisted.)
 
-### Task 4: Tests & docs
+### Task 4: Tests & docs [DONE]
 
 - Unit/integration tests for recompute-after-restart and the checkpoint lifecycle
   (clock/time abstractions injected for testability).
