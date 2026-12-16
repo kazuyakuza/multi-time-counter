@@ -377,7 +377,9 @@ to stderr with a non-zero exit and no window.
   `docs/egui-ui-conventions.md` §6.
 - Debounce rule: `DebounceClock` gates every click — keyed per (timer id, action) plus
   independent global gates (creation, the two Task 4 History Restore prompt/confirm
-  gates and the Task 5 Pause-all gate, never sharing a key), 300 ms window; pattern:
+  gates, the Task 5 Pause-all gate, the two Wave 4 Task 2 crash-modal gates and the two
+  Wave 4 Task 3 exit-modal gates, never sharing a key; full list:
+  `docs/egui-ui-conventions.md` §5), 300 ms window; pattern:
    check `allow` → render enabled/disabled → on click `mark_used` then queue the action.
 - Exit behavior rule (Wave 4 Task 3): close interception lives in the private
   `tempus_deck_app/exit.rs` child; `allowed_to_close` guards the programmatic Close;

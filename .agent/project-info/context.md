@@ -254,7 +254,9 @@ Wave 4 step-5 closeout (TODO rename, merge to `main`, push `origin` ONLY).
 3. The fresh operator exe must be rebuilt from `feat/operator-feedback-batch` before
    validation — the `dist/` exe is still the pre-batch build. Use the cross-build +
    copy pattern documented in Environment Facts below.
-4. Wave 4 (checkpoint scheduling/restore) is next after operator validation.
+4. Wave 4 (checkpoint scheduling/restore) is IMPLEMENTED on
+   `feat/wave4-persistence-recovery`; its step-5 closeout is item 1 above (settings
+   UI/defaults are the next wave — Wave 5 — processed strictly in order).
 5. Process waves strictly in order (each wave depends on the previous ones).
 6. Do NOT add changelog entries until the working MVP (v1.0.0) exists (Wave 6).
 7. Each wave runs on its own `feat/<name>` branch.
