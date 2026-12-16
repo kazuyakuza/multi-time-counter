@@ -10,8 +10,10 @@
 //! persisted window geometry store (`window_geometry`), the window-size
 //! estimator (`window_sizing`), the session-only History removals
 //! (`app_state::history_removals`), the History restore dialog state and
-//! renderer (`history_restore_dialog_state`, `history_restore_dialog`), and
-//! the clock and data-dir helpers.
+//! renderer (`history_restore_dialog_state`, `history_restore_dialog`), the
+//! egui-free crash-checkpoint store (`checkpoint_store`), the one-shot
+//! crash-recovery dialog state and renderer (`crash_recovery_dialog_state`,
+//! `crash_recovery_dialog`) and the clock and data-dir helpers.
 //! Module map: `.agent/project-info/architecture.md`. Product scope:
 //! `.agent/project-info/brief.md`.
 
@@ -19,7 +21,10 @@ mod action_drain;
 mod app_state;
 mod app_state_sources;
 mod boot_error;
+mod checkpoint_store;
 mod clock;
+mod crash_recovery_dialog;
+mod crash_recovery_dialog_state;
 mod data_dir;
 mod debounce;
 mod history_restore_dialog;
@@ -40,6 +45,7 @@ mod window_sizing;
 pub use app_state::AppState;
 pub use app_state_sources::AppStateSources;
 pub use boot_error::BootError;
+pub use checkpoint_store::CheckpointStore;
 pub use clock::now_unix;
 pub use data_dir::{boot_data_dir, DATABASE_FILE_NAME};
 pub use tempus_deck_app::TempusDeckApp;

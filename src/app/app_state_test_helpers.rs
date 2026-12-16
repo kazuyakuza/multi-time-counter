@@ -3,7 +3,8 @@
 
 use rusqlite::Connection;
 
-use crate::persistence::SettingsRepository;
+use crate::app::CheckpointStore;
+use crate::persistence::{CheckpointRepository, SettingsRepository};
 
 use super::*;
 
@@ -24,10 +25,18 @@ pub(super) fn in_memory_geometry_store() -> WindowGeometryStore {
     WindowGeometryStore::new(settings).unwrap()
 }
 
+/// Empty in-memory checkpoint store with a FIXED injected boot time for the
+/// existing `AppState` fixtures (spec 3.1); no fixture writes a checkpoint.
+pub(super) fn in_memory_checkpoint_store() -> CheckpointStore {
+    let repository = CheckpointRepository::new(Connection::open_in_memory().unwrap()).unwrap();
+    CheckpointStore::new(repository, UnixSeconds::new(0)).unwrap()
+}
+
 pub(super) fn sources(repository: TimerRepository) -> AppStateSources {
     AppStateSources {
         repository,
         window_geometry_store: in_memory_geometry_store(),
+        checkpoint_store: in_memory_checkpoint_store(),
         machine_timezone: "Europe/Lisbon".to_string(),
         database_path: PathBuf::from("unused.sqlite3"),
     }

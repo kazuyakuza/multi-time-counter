@@ -7,6 +7,8 @@
 //! only in `reload_from_db`. `stopped_timers` is the visible History list;
 //! session-only removals live in `history_removals` and never persist. An
 //! in-memory by-id lookup spans the active and visible stopped lists.
+//! Crash-checkpoint persistence goes through the owned `CheckpointStore`
+//! (child `checkpointing`); the geometry accessors live in `geometry`.
 
 use std::path::{Path, PathBuf};
 
@@ -19,14 +21,18 @@ use crate::persistence::{
 };
 
 use super::app_state_sources::AppStateSources;
-use super::window_geometry::{WindowGeometry, WindowGeometryStore};
+use super::checkpoint_store::CheckpointStore;
+use super::window_geometry::WindowGeometryStore;
 
+mod checkpointing;
+mod geometry;
 mod history_removals;
 use history_removals::HistoryRemovals;
 
 pub struct AppState {
     repository: TimerRepository,
     window_geometry_store: WindowGeometryStore,
+    checkpoint_store: CheckpointStore,
     machine_timezone: String,
     database_path: PathBuf,
     running_timers: Vec<StoredTimer>,
@@ -41,6 +47,7 @@ impl AppState {
         let mut state = Self {
             repository: sources.repository,
             window_geometry_store: sources.window_geometry_store,
+            checkpoint_store: sources.checkpoint_store,
             machine_timezone: sources.machine_timezone,
             database_path: sources.database_path,
             running_timers: Vec::new(),
@@ -92,19 +99,6 @@ impl AppState {
 
     pub fn database_path(&self) -> &Path {
         &self.database_path
-    }
-
-    /// Cached restored geometry from the boot read; by-value copy, never a DB read.
-    pub fn restored_window_geometry(&self) -> Option<WindowGeometry> {
-        self.window_geometry_store.restored()
-    }
-
-    /// Crate-visible save for the shell's clean-exit write (one `set` call).
-    pub(crate) fn save_window_geometry(
-        &mut self,
-        geometry: WindowGeometry,
-    ) -> Result<(), StorageError> {
-        self.window_geometry_store.save(geometry)
     }
 
     /// `true` while at least one loaded timer is in `Running` state; drives the
