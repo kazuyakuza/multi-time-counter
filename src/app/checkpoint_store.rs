@@ -1,6 +1,6 @@
 //! egui-free crash-checkpoint store: owns `CheckpointRepository`, performs the
-//! sole boot `load`, caches the stale startup decision, tracks the single
-//! in-memory attempt baseline, saves due timestamp-only snapshots and clears on
+//! sole boot `load`, caches the stale startup decision, tracks the in-memory
+//! cadence/retry baselines, saves due timestamp-only snapshots and clears on
 //! clean exit. No eframe/egui import and no wall-clock call — every `now` is
 //! supplied by the caller (spec 3.2, R15).
 
@@ -13,22 +13,24 @@ const CHECKPOINT_INTERVAL_SECONDS: i64 = 300;
 
 pub struct CheckpointStore {
     repository: CheckpointRepository,
+    last_saved_at: Option<UnixSeconds>,
     last_save_attempt_at: Option<UnixSeconds>,
     startup_crash_checkpoint: Option<CheckpointSnapshot>,
 }
 
 impl CheckpointStore {
-    /// Exactly one repository `load`. Seeds the attempt baseline from the
+    /// Exactly one repository `load`. Seeds both cadence baselines from the
     /// loaded `saved_at`; caches the loaded snapshot only when stale. Errors
     /// propagate to boot (R2/R3).
     pub fn new(repository: CheckpointRepository, now: UnixSeconds) -> Result<Self, StorageError> {
         let loaded = repository.load()?;
-        let startup_attempt_baseline = loaded.map(|snapshot| snapshot.saved_at);
+        let last_saved_at = loaded.map(|snapshot| snapshot.saved_at);
         let startup_crash_checkpoint =
             loaded.filter(|snapshot| interval_reached(now, snapshot.saved_at));
         Ok(Self {
             repository,
-            last_save_attempt_at: startup_attempt_baseline,
+            last_saved_at,
+            last_save_attempt_at: last_saved_at,
             startup_crash_checkpoint,
         })
     }
@@ -41,8 +43,8 @@ impl CheckpointStore {
 
     /// R4 scheduling: no RUNNING timers → `Ok(false)` with no write and no
     /// baseline change; otherwise attempt only when the attempt baseline is
-    /// ≥ 300 s old (or `None`). Every attempt — success or failure — advances
-    /// that single baseline to `now`: success returns `Ok(true)`, failure
+    /// ≥ 300 s old (or `None`). Success sets BOTH baselines to `now` and
+    /// returns `Ok(true)`; failure sets ONLY the attempt baseline and
     /// returns the error (300-second write-failure throttle, R6).
     pub(crate) fn save_if_due(
         &mut self,
@@ -62,6 +64,7 @@ impl CheckpointStore {
     /// every cached cadence/startup value (R7, test 7).
     pub(crate) fn clear(&mut self) -> Result<(), StorageError> {
         self.repository.clear()?;
+        self.last_saved_at = None;
         self.last_save_attempt_at = None;
         self.startup_crash_checkpoint = None;
         Ok(())
@@ -74,8 +77,17 @@ impl CheckpointStore {
 
     fn attempt_save(&mut self, now: UnixSeconds) -> Result<bool, StorageError> {
         let outcome = self.repository.save(timestamp_only_snapshot(now));
-        self.last_save_attempt_at = Some(now);
-        outcome.map(|()| true)
+        match outcome {
+            Ok(()) => {
+                self.last_saved_at = Some(now);
+                self.last_save_attempt_at = Some(now);
+                Ok(true)
+            }
+            Err(error) => {
+                self.last_save_attempt_at = Some(now);
+                Err(error)
+            }
+        }
     }
 }
 

@@ -237,9 +237,11 @@ predicate is permitted.
   shell `update` order is fixed: one-shot sizing (restore-first, §10) → in-memory
   geometry snapshot capture (§10) → one display `now_unix()` → cards →
   currently open info windows (same frame `now`) → History restore modal, only while
-  open (20261214 Task 4, §13) → one action drain returning `repaint_required` → one
-  immediate `ctx.request_repaint()` iff the drain returned `repaint_required` →
-  running-only 250 ms cadence (20261214 Task 5, §6).
+  open (20261214 Task 4, §13) → crash-recovery modal, only while its one-shot boot
+  state is open (Wave 4 Task 2, §14) → one action drain returning `repaint_required`
+  → post-drain checkpoint scheduling `save_checkpoint_after_drain(display now)`,
+  skipped while the crash prompt is open → one immediate `ctx.request_repaint()` iff
+  the drain returned `repaint_required` → running-only 250 ms cadence (20261214 Task 5, §6).
 - NO direct DB writes from UI code: all writes go through `AppState` → `TimerRepository`.
 - NO per-frame DB reads: DB access only at boot and on `reload_from_db()` after state
   changes or error recovery, plus the window-geometry boot `get` and single clean-exit
@@ -660,16 +662,16 @@ replays timer state or adds a second checkpoint clear site.
   (never per frame); both choices stay keyboard-focusable standard buttons
   whose full-word labels are their accessible names. Escape/backdrop queue no
   action and leave RUNNING timers running (same timer-state effect as Restore).
-- **Restore-keep (R10):** mark `crash_restore_last_used` → `add_enabled` →
-  `confirm_restore()`. It queues no `TabAction`, mutates no timer, runs no
-  defensive reload, writes/clears no checkpoint and contributes no
-  `repaint_required` classification — the already-reloaded timers stay exactly
-  as persisted.
-- **Pause-all fallback (R11):** mark `crash_pause_all_last_used` →
-  `add_enabled` → `confirm_pause_all()`, and only on a true confirmation copy
-  the click-time `running_timers()` ids in slice order (ascending persisted
-  creation id, not newest-first card order) and queue one existing
-  `TabAction::Apply { timer_id, action: TimerAction::Pause }` per id. NO new
+- **Restore-keep (R10):** `allow_crash_restore()` → `add_enabled()` → on an
+  accepted click `mark_crash_restore_used()` → `confirm_restore()`. It queues no
+  `TabAction`, mutates no timer, runs no defensive reload, writes/clears no
+  checkpoint and contributes no `repaint_required` classification — the
+  already-reloaded timers stay exactly as persisted.
+- **Pause-all fallback (R11):** `allow_crash_pause_all()` → `add_enabled()` →
+  on an accepted click `mark_crash_pause_all_used()` → `confirm_pause_all()`, and
+  only on a true confirmation copy the click-time `running_timers()` ids in slice
+  order (ascending persisted creation id, not newest-first card order) and queue
+  one existing `TabAction::Apply { timer_id, action: TimerAction::Pause }` per id. NO new
   `TabAction` variant, bulk method, shared timestamp or per-timer debounce
   marking; the existing `ActionDrain` supplies per-Apply persistence, reload,
   info-window sync and the §6 accepted-change repaint classification. A
@@ -695,4 +697,3 @@ replays timer state or adds a second checkpoint clear site.
   scenarios) and `debounce_crash_recovery_tests.rs` (three 300 ms boundary and
   cross-independence scenarios); `crash_recovery_dialog.rs` is an untested
   renderer by design (§8).
-

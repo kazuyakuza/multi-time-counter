@@ -42,6 +42,8 @@ fn saved_at_of(store: &CheckpointStore) -> Option<UnixSeconds> {
 fn first_running_checkpoint_saves_immediately() {
     let mut store = open_store(1000);
     assert!(store.save_if_due(true, UnixSeconds::new(1000)).unwrap());
+    assert_eq!(store.last_saved_at, Some(UnixSeconds::new(1000)));
+    assert_eq!(store.last_save_attempt_at, Some(UnixSeconds::new(1000)));
     let loaded = repository_of(store).load().unwrap().unwrap();
     assert_eq!(loaded.saved_at, UnixSeconds::new(1000));
     assert_eq!(loaded.active_timer_id, None);
@@ -140,8 +142,13 @@ fn failed_save_is_throttled_for_300_seconds() {
     let repository = CheckpointRepository::new(connection).unwrap();
     let mut store = CheckpointStore::new(repository, UnixSeconds::new(1000)).unwrap();
     assert!(store.save_if_due(true, UnixSeconds::new(1000)).is_err());
+    assert_eq!(store.last_saved_at, None);
+    assert_eq!(store.last_save_attempt_at, Some(UnixSeconds::new(1000)));
     assert!(!store.save_if_due(true, UnixSeconds::new(1299)).unwrap());
+    assert_eq!(store.last_save_attempt_at, Some(UnixSeconds::new(1000)));
     assert!(store.save_if_due(true, UnixSeconds::new(1300)).is_err());
+    assert_eq!(store.last_saved_at, None);
+    assert_eq!(store.last_save_attempt_at, Some(UnixSeconds::new(1300)));
     assert!(repository_of(store).load().unwrap().is_none());
 }
 

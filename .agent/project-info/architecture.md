@@ -230,9 +230,11 @@ to stderr with a non-zero exit and no window.
    one-shot crash-recovery modal. While RUNNING timers exist the shell calls one
    post-drain `save_checkpoint_if_due(display now)` per frame: the first RUNNING frame
    saves immediately (no five-minute blind spot) and later saves fire only when the
-   single in-memory attempt baseline is at least 300 seconds old; every attempt
-   advances that baseline, so failed saves are throttled (at most one failed DB write
-   per 300 seconds; `Failed to save checkpoint: {error}` on stderr). Every saved row is a timestamp-only
+   in-memory attempt/retry baseline is at least 300 seconds old. The boot row seeds
+   both baselines: `last_saved_at` (the last success) and `last_save_attempt_at`; a
+   successful save advances both, while a failure advances only the attempt/retry
+   baseline, so failed saves are throttled (at most one failed DB write per 300
+   seconds; `Failed to save checkpoint: {error}` on stderr). Every saved row is a timestamp-only
    marker (`active_timer_id = None`, `snapshot_state = Running`, `saved_at = now`) — the
    persisted timer timestamps remain the sole source of elapsed time and timer state; the
    id/state columns are schema placeholders. Scheduling is suspended while the crash
