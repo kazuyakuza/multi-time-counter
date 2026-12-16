@@ -17,7 +17,7 @@
 - On app startup, elapsed time for every non-stopped timer is recomputed from the
   persisted timestamps; the UI shows running timers already advanced.
 
-### Task 2: Crash checkpoint
+### Task 2: Crash checkpoint [DONE]
 
 - The app periodically saves a checkpoint timestamp (every 5 minutes) while timers
   are running.
