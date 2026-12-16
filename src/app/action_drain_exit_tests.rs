@@ -38,13 +38,11 @@ fn stop_all_batch_stops_only_running_and_persists_each_stop() {
     assert!(running_ids(&state).is_empty());
     assert!(!state.has_running_timers());
     for timer_id in formerly_running {
-        let kinds = event_kinds(&state, timer_id);
-        let stopped = kinds
-            .iter()
-            .filter(|kind| **kind == EventKind::Stopped)
-            .count();
-        assert_eq!(stopped, 1);
-        assert_eq!(kinds.last(), Some(&EventKind::Stopped));
+        assert_eq!(stopped_event_count(&state, timer_id), 1);
+        assert_eq!(
+            event_kinds(&state, timer_id).last(),
+            Some(&EventKind::Stopped)
+        );
     }
     assert_eq!(event_kinds(&state, middle_id), paused_before);
     assert_eq!(event_kinds(&state, stopped_id), stopped_before);
@@ -94,16 +92,8 @@ fn stale_stop_batch_rolls_back_and_continues() {
         state.stored_timer_by_id(second_id).unwrap().timer().state(),
         TimerState::Stopped
     );
-    let first_stops = event_kinds(&state, first_id)
-        .iter()
-        .filter(|kind| **kind == EventKind::Stopped)
-        .count();
-    let second_stops = event_kinds(&state, second_id)
-        .iter()
-        .filter(|kind| **kind == EventKind::Stopped)
-        .count();
-    assert_eq!(first_stops, 1);
-    assert_eq!(second_stops, 1);
+    assert_eq!(stopped_event_count(&state, first_id), 1);
+    assert_eq!(stopped_event_count(&state, second_id), 1);
     assert_eq!(paused_event_count(&state, first_id), 0);
     assert_eq!(paused_event_count(&state, second_id), 0);
 }

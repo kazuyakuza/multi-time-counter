@@ -1,60 +1,9 @@
 //! Egui-free post-render drain tests for History Remove/Restore (compiled via
 //! `#[path]` from `action_drain.rs`): real in-memory SQLite, no egui context.
 
-use std::path::PathBuf;
-
-use rusqlite::Connection;
-
+use super::pause_all_test_helpers::{create_stopped, local_state, visible_stopped_ids};
 use super::*;
-use crate::app::app_state_sources::AppStateSources;
-use crate::app::window_geometry::WindowGeometryStore;
-use crate::app::CheckpointStore;
-use crate::app::ExitBehaviorStore;
 use crate::domain::UnixSeconds;
-use crate::persistence::{SettingsRepository, TimerRepository};
-
-fn local_repository() -> TimerRepository {
-    TimerRepository::new(Connection::open_in_memory().unwrap()).unwrap()
-}
-
-fn local_sources(repository: TimerRepository) -> AppStateSources {
-    let settings = SettingsRepository::new(Connection::open_in_memory().unwrap()).unwrap();
-    let exit_settings = SettingsRepository::new(Connection::open_in_memory().unwrap()).unwrap();
-    AppStateSources {
-        repository,
-        window_geometry_store: WindowGeometryStore::new(settings).unwrap(),
-        exit_behavior_store: ExitBehaviorStore::new(exit_settings).unwrap(),
-        checkpoint_store: CheckpointStore::in_memory(UnixSeconds::new(0)).unwrap(),
-        machine_timezone: "Europe/Lisbon".to_string(),
-        database_path: PathBuf::from("unused.sqlite3"),
-    }
-}
-
-fn local_state() -> AppState {
-    AppState::new(local_sources(local_repository())).unwrap()
-}
-
-fn create_stopped(state: &mut AppState, at: UnixSeconds) -> i64 {
-    let segments = OffsetSegments {
-        hours: 0,
-        minutes: 0,
-        seconds: 0,
-    };
-    state.create_timer(at, segments).unwrap();
-    let timer_id = state.active_timers_newest_first()[0].id();
-    state
-        .apply(TimerTransition {
-            timer_id,
-            action: TimerAction::Stop,
-            at,
-        })
-        .unwrap();
-    timer_id
-}
-
-fn visible_stopped_ids(state: &AppState) -> Vec<i64> {
-    state.stopped_timers().iter().map(StoredTimer::id).collect()
-}
 
 #[test]
 fn remove_action_closes_removed_info_window_only() {

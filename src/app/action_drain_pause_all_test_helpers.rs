@@ -1,37 +1,14 @@
 //! Local in-memory fixtures for the Pause-all drain tests (compiled via `#[path]`
-//! from `action_drain.rs`; the app_state test helpers are unreachable here).
-
-use std::path::PathBuf;
-
-use rusqlite::Connection;
+//! from `action_drain.rs`). Shared `AppStateSources` wiring lives in
+//! `app_state_test_helpers`; this module adds the action-drain-local helpers.
 
 use super::*;
-use crate::app::app_state_sources::AppStateSources;
-use crate::app::window_geometry::WindowGeometryStore;
-use crate::app::CheckpointStore;
-use crate::app::ExitBehaviorStore;
+use crate::app::app_state::test_helpers;
 use crate::domain::{EventKind, UnixSeconds};
-use crate::persistence::{SettingsRepository, StoredTimer, TimerRepository, TimerTransition};
-
-pub(super) fn local_repository() -> TimerRepository {
-    TimerRepository::new(Connection::open_in_memory().unwrap()).unwrap()
-}
-
-pub(super) fn local_sources(repository: TimerRepository) -> AppStateSources {
-    let settings = SettingsRepository::new(Connection::open_in_memory().unwrap()).unwrap();
-    let exit_settings = SettingsRepository::new(Connection::open_in_memory().unwrap()).unwrap();
-    AppStateSources {
-        repository,
-        window_geometry_store: WindowGeometryStore::new(settings).unwrap(),
-        exit_behavior_store: ExitBehaviorStore::new(exit_settings).unwrap(),
-        checkpoint_store: CheckpointStore::in_memory(UnixSeconds::new(0)).unwrap(),
-        machine_timezone: "Europe/Lisbon".to_string(),
-        database_path: PathBuf::from("unused.sqlite3"),
-    }
-}
+use crate::persistence::{StoredTimer, TimerTransition};
 
 pub(super) fn local_state() -> AppState {
-    AppState::new(local_sources(local_repository())).unwrap()
+    AppState::new(test_helpers::sources(test_helpers::in_memory_repository())).unwrap()
 }
 
 pub(super) fn create_running(state: &mut AppState, at: UnixSeconds) -> i64 {
@@ -91,5 +68,22 @@ pub(super) fn paused_event_count(state: &AppState, timer_id: i64) -> usize {
     event_kinds(state, timer_id)
         .iter()
         .filter(|kind| **kind == EventKind::Paused)
+        .count()
+}
+
+pub(super) fn create_stopped(state: &mut AppState, at: UnixSeconds) -> i64 {
+    let timer_id = create_running(state, at);
+    stop_in_place(state, timer_id, at);
+    timer_id
+}
+
+pub(super) fn visible_stopped_ids(state: &AppState) -> Vec<i64> {
+    state.stopped_timers().iter().map(StoredTimer::id).collect()
+}
+
+pub(super) fn stopped_event_count(state: &AppState, timer_id: i64) -> usize {
+    event_kinds(state, timer_id)
+        .iter()
+        .filter(|kind| **kind == EventKind::Stopped)
         .count()
 }

@@ -1,4 +1,4 @@
-//! Shared in-memory fixtures for the `AppState` test modules compiled via
+//! Shared in-memory fixtures for every `AppState`-sources test module in the crate.
 //! `#[path]` from `app_state.rs`.
 
 use rusqlite::Connection;
@@ -17,7 +17,7 @@ pub(super) fn zero_segments() -> OffsetSegments {
     }
 }
 
-pub(super) fn in_memory_repository() -> TimerRepository {
+pub(crate) fn in_memory_repository() -> TimerRepository {
     TimerRepository::new(Connection::open_in_memory().unwrap()).unwrap()
 }
 
@@ -40,7 +40,7 @@ pub(super) fn in_memory_checkpoint_store() -> CheckpointStore {
     CheckpointStore::in_memory(UnixSeconds::new(0)).unwrap()
 }
 
-pub(super) fn sources(repository: TimerRepository) -> AppStateSources {
+pub(crate) fn sources(repository: TimerRepository) -> AppStateSources {
     AppStateSources {
         repository,
         window_geometry_store: in_memory_geometry_store(),

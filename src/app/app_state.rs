@@ -186,7 +186,7 @@ mod backdating_tests;
 
 #[cfg(test)]
 #[path = "app_state_test_helpers.rs"]
-mod test_helpers;
+pub(super) mod test_helpers;
 
 #[cfg(test)]
 #[path = "app_state_details_tests.rs"]
