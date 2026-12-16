@@ -28,6 +28,8 @@ mod crash_recovery_dialog_state;
 mod data_dir;
 mod debounce;
 mod exit_behavior;
+mod exit_confirm_dialog;
+mod exit_confirm_dialog_state;
 mod history_restore_dialog;
 mod history_restore_dialog_state;
 mod info_window;

@@ -169,6 +169,10 @@ impl ActionDrain<'_> {
 }
 
 #[cfg(test)]
+#[path = "action_drain_exit_tests.rs"]
+mod exit_tests;
+
+#[cfg(test)]
 #[path = "action_drain_history_tests.rs"]
 mod history_tests;
 

@@ -4,8 +4,10 @@
 //! post-drain, requests one immediate follow-up frame for an accepted change
 //! and keeps the running-only tick cadence; `on_exit` clears the checkpoint
 //! before the geometry write. The extracted window sizing/geometry helpers
-//! live in the private `window` child, crash orchestration in `recovery`.
+//! live in the private `window` child, crash orchestration in `recovery`, and
+//! exit-behavior close interception/deferred Close in the private `exit` child.
 
+mod exit;
 mod recovery;
 mod window;
 
@@ -18,6 +20,8 @@ use super::app_state::AppState;
 use super::clock::now_unix;
 use super::crash_recovery_dialog_state::CrashRecoveryDialogState;
 use super::debounce::DebounceClock;
+use super::exit_behavior::ExitBehavior;
+use super::exit_confirm_dialog_state::ExitConfirmDialogState;
 use super::history_restore_dialog::HistoryRestoreDialogView;
 use super::history_restore_dialog_state::HistoryRestoreDialogState;
 use super::info_window::InfoWindowView;
@@ -43,12 +47,17 @@ pub struct TempusDeckApp {
     latest_geometry: Option<WindowGeometry>,
     history_restore_dialog: HistoryRestoreDialogState,
     crash_recovery_dialog: CrashRecoveryDialogState,
+    exit_behavior: ExitBehavior,
+    exit_confirm_dialog: ExitConfirmDialogState,
+    allowed_to_close: bool,
+    close_after_drain: bool,
 }
 
 impl TempusDeckApp {
     pub fn with_state(creation_context: &eframe::CreationContext<'_>, app_state: AppState) -> Self {
         style::apply(&creation_context.egui_ctx);
         let stale_checkpoint_exists = app_state.stale_crash_checkpoint_exists();
+        let exit_behavior = app_state.exit_behavior();
         Self {
             app_state,
             debounce: DebounceClock::new(),
@@ -60,6 +69,10 @@ impl TempusDeckApp {
             latest_geometry: None,
             history_restore_dialog: HistoryRestoreDialogState::default(),
             crash_recovery_dialog: CrashRecoveryDialogState::new(stale_checkpoint_exists),
+            exit_behavior,
+            exit_confirm_dialog: ExitConfirmDialogState::default(),
+            allowed_to_close: false,
+            close_after_drain: false,
         }
     }
 
@@ -107,6 +120,7 @@ impl eframe::App for TempusDeckApp {
         self.apply_initial_window_size_once(ctx);
         self.capture_geometry_snapshot(ctx);
         let mut actions = Vec::new();
+        self.handle_close_request(ctx, &mut actions);
         let now = now_unix();
         egui::CentralPanel::default().show(ctx, |ui| {
             let Self {
@@ -129,6 +143,7 @@ impl eframe::App for TempusDeckApp {
         self.show_info_windows(ctx, now, &mut actions);
         self.show_history_restore_dialog(ctx, &mut actions);
         self.show_crash_recovery_dialog(ctx, &mut actions);
+        self.show_exit_confirm_dialog(ctx);
         let repaint_required = self.drain_actions(actions);
         self.save_checkpoint_after_drain(now);
         // Task 5 spec R19: ONE immediate follow-up frame for an accepted change the
@@ -144,6 +159,7 @@ impl eframe::App for TempusDeckApp {
         if self.app_state.has_running_timers() {
             ctx.request_repaint_after(Duration::from_millis(TICK_INTERVAL_MS));
         }
+        self.close_after_drain_if_authorized(ctx);
     }
 
     /// Clean exit clears the checkpoint first, then writes one cached geometry

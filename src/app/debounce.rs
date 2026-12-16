@@ -2,8 +2,9 @@
 //! `BUTTON_DEBOUNCE_MS` wall-clock milliseconds. Button gates are keyed per
 //! `(timer id, action)`; the creation button, the two independent Restore
 //! gates (prompt and confirmation) and the Pause-all button each have their own
-//! global gate (Task 5), and the two independent crash-recovery modal gates
-//! (crash Restore and crash Pause all, Task 2).
+//! global gate (Task 5), the two independent crash-recovery modal gates
+//! (crash Restore and crash Pause all, Task 2), and the two independent
+//! exit-confirmation modal gates (exit Close and exit Cancel, Task 3).
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -36,6 +37,8 @@ pub struct DebounceClock {
     pause_all_last_used: Option<Instant>,
     crash_restore_last_used: Option<Instant>,
     crash_pause_all_last_used: Option<Instant>,
+    exit_close_last_used: Option<Instant>,
+    exit_cancel_last_used: Option<Instant>,
     now_fn: NowFn,
 }
 
@@ -55,6 +58,8 @@ impl DebounceClock {
             pause_all_last_used: None,
             crash_restore_last_used: None,
             crash_pause_all_last_used: None,
+            exit_close_last_used: None,
+            exit_cancel_last_used: None,
             now_fn: Box::new(Instant::now),
         }
     }
@@ -69,6 +74,8 @@ impl DebounceClock {
             pause_all_last_used: None,
             crash_restore_last_used: None,
             crash_pause_all_last_used: None,
+            exit_close_last_used: None,
+            exit_cancel_last_used: None,
             now_fn,
         }
     }
@@ -146,6 +153,28 @@ impl DebounceClock {
         self.crash_pause_all_last_used = Some((self.now_fn)());
     }
 
+    /// `true` while the exit modal's `Close` button may be clicked again
+    /// (independent global 300 ms gate; Task 3 spec R9).
+    pub fn allow_exit_close(&self) -> bool {
+        self.exit_close_last_used
+            .is_none_or(|last_used| self.gate_open(last_used))
+    }
+
+    pub fn mark_exit_close_used(&mut self) {
+        self.exit_close_last_used = Some((self.now_fn)());
+    }
+
+    /// `true` while the exit modal's `Cancel` button may be clicked again
+    /// (independent of `allow_exit_close`; Task 3 spec R9).
+    pub fn allow_exit_cancel(&self) -> bool {
+        self.exit_cancel_last_used
+            .is_none_or(|last_used| self.gate_open(last_used))
+    }
+
+    pub fn mark_exit_cancel_used(&mut self) {
+        self.exit_cancel_last_used = Some((self.now_fn)());
+    }
+
     fn gate_open(&self, last_used: Instant) -> bool {
         (self.now_fn)().saturating_duration_since(last_used) >= DEBOUNCE_WINDOW
     }
@@ -158,3 +187,7 @@ mod tests;
 #[cfg(test)]
 #[path = "debounce_crash_recovery_tests.rs"]
 mod crash_recovery_tests;
+
+#[cfg(test)]
+#[path = "debounce_exit_tests.rs"]
+mod exit_tests;

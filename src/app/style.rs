@@ -56,6 +56,9 @@ pub const HISTORY_ACTION_SPACING: f32 = 8.0;
 /// Vertical gap between the crash-recovery modal's question and its
 /// Restore/Pause-all row (Wave 4 Task 2 spec R9).
 pub const CRASH_RECOVERY_DIALOG_SPACING: f32 = 8.0;
+/// Vertical gap between the exit-confirmation modal's question and its
+/// Close/Cancel row (Wave 4 Task 3 spec R6).
+pub const EXIT_CONFIRM_DIALOG_SPACING: f32 = 8.0;
 /// Fixed content/card width target for the launch window fit estimate.
 pub const CARD_WIDTH_TARGET: f32 = 520.0;
 /// Panel/frame horizontal allowance added to the card width target.
