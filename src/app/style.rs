@@ -18,7 +18,8 @@
 //! `.kilo/plans/20261214-feedback-task1-window-sizing-frontend-spec.md`.
 //! The five Task 2 card-local RichText/button metrics are pinned by R2 of
 //! `.kilo/plans/20261214-feedback-task2-card-restyle-frontend-spec.md`; they are
-//! not new global text styles and `CARD_HEIGHT_ESTIMATE` stays 208.
+//! not new global text styles and `CARD_HEIGHT_ESTIMATE` stays 208. The single
+//! crash-recovery modal spacing token is pinned by Wave 4 Task 2 spec R9.
 
 use eframe::egui;
 
@@ -52,6 +53,9 @@ pub const CARD_SPACING: f32 = 12.0;
 /// Vertical gap after the History Restore action row and between the modal
 /// prompt and its Yes/No row (R16, Task 4 operator-feedback spec).
 pub const HISTORY_ACTION_SPACING: f32 = 8.0;
+/// Vertical gap between the crash-recovery modal's question and its
+/// Restore/Pause-all row (Wave 4 Task 2 spec R9).
+pub const CRASH_RECOVERY_DIALOG_SPACING: f32 = 8.0;
 /// Fixed content/card width target for the launch window fit estimate.
 pub const CARD_WIDTH_TARGET: f32 = 520.0;
 /// Panel/frame horizontal allowance added to the card width target.

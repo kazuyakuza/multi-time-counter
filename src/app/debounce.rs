@@ -2,7 +2,8 @@
 //! `BUTTON_DEBOUNCE_MS` wall-clock milliseconds. Button gates are keyed per
 //! `(timer id, action)`; the creation button, the two independent Restore
 //! gates (prompt and confirmation) and the Pause-all button each have their own
-//! global gate (Task 5).
+//! global gate (Task 5), and the two independent crash-recovery modal gates
+//! (crash Restore and crash Pause all, Task 2).
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -33,6 +34,8 @@ pub struct DebounceClock {
     history_restore_prompt_last_used: Option<Instant>,
     history_restore_last_used: Option<Instant>,
     pause_all_last_used: Option<Instant>,
+    crash_restore_last_used: Option<Instant>,
+    crash_pause_all_last_used: Option<Instant>,
     now_fn: NowFn,
 }
 
@@ -50,6 +53,8 @@ impl DebounceClock {
             history_restore_prompt_last_used: None,
             history_restore_last_used: None,
             pause_all_last_used: None,
+            crash_restore_last_used: None,
+            crash_pause_all_last_used: None,
             now_fn: Box::new(Instant::now),
         }
     }
@@ -62,6 +67,8 @@ impl DebounceClock {
             history_restore_prompt_last_used: None,
             history_restore_last_used: None,
             pause_all_last_used: None,
+            crash_restore_last_used: None,
+            crash_pause_all_last_used: None,
             now_fn,
         }
     }
@@ -117,6 +124,28 @@ impl DebounceClock {
         self.pause_all_last_used = Some((self.now_fn)());
     }
 
+    /// `true` while the crash-modal `Restore` button may be clicked again
+    /// (independent global 300 ms gate; Task 2 spec R13).
+    pub fn allow_crash_restore(&self) -> bool {
+        self.crash_restore_last_used
+            .is_none_or(|last_used| self.gate_open(last_used))
+    }
+
+    pub fn mark_crash_restore_used(&mut self) {
+        self.crash_restore_last_used = Some((self.now_fn)());
+    }
+
+    /// `true` while the crash-modal `Pause all` button may be clicked again
+    /// (independent of `allow_pause_all`; Task 2 spec R13).
+    pub fn allow_crash_pause_all(&self) -> bool {
+        self.crash_pause_all_last_used
+            .is_none_or(|last_used| self.gate_open(last_used))
+    }
+
+    pub fn mark_crash_pause_all_used(&mut self) {
+        self.crash_pause_all_last_used = Some((self.now_fn)());
+    }
+
     fn gate_open(&self, last_used: Instant) -> bool {
         (self.now_fn)().saturating_duration_since(last_used) >= DEBOUNCE_WINDOW
     }
@@ -125,3 +154,7 @@ impl DebounceClock {
 #[cfg(test)]
 #[path = "debounce_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "debounce_crash_recovery_tests.rs"]
+mod crash_recovery_tests;

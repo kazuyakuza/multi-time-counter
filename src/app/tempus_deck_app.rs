@@ -1,9 +1,12 @@
 //! The eframe application shell: `with_state` receives the preloaded app state;
-//! `update` renders tabs, info windows and the History restore modal, drains
-//! actions, requests one immediate follow-up frame for an accepted change and
-//! keeps the running-only tick cadence; the extracted window-sizing/geometry
-//! helpers live in the private `window` child module.
+//! `update` renders tabs, info windows, the History restore modal and the
+//! one-shot crash-recovery modal, drains actions, schedules the due checkpoint
+//! post-drain, requests one immediate follow-up frame for an accepted change
+//! and keeps the running-only tick cadence; `on_exit` clears the checkpoint
+//! before the geometry write. The extracted window sizing/geometry helpers
+//! live in the private `window` child, crash orchestration in `recovery`.
 
+mod recovery;
 mod window;
 
 use std::time::Duration;
@@ -13,6 +16,7 @@ use eframe::egui;
 use super::action_drain::ActionDrain;
 use super::app_state::AppState;
 use super::clock::now_unix;
+use super::crash_recovery_dialog_state::CrashRecoveryDialogState;
 use super::debounce::DebounceClock;
 use super::history_restore_dialog::HistoryRestoreDialogView;
 use super::history_restore_dialog_state::HistoryRestoreDialogState;
@@ -38,11 +42,13 @@ pub struct TempusDeckApp {
     orientation: WindowOrientation,
     latest_geometry: Option<WindowGeometry>,
     history_restore_dialog: HistoryRestoreDialogState,
+    crash_recovery_dialog: CrashRecoveryDialogState,
 }
 
 impl TempusDeckApp {
     pub fn with_state(creation_context: &eframe::CreationContext<'_>, app_state: AppState) -> Self {
         style::apply(&creation_context.egui_ctx);
+        let stale_checkpoint_exists = app_state.stale_crash_checkpoint_exists();
         Self {
             app_state,
             debounce: DebounceClock::new(),
@@ -53,6 +59,7 @@ impl TempusDeckApp {
             orientation: WindowOrientation::Vertical,
             latest_geometry: None,
             history_restore_dialog: HistoryRestoreDialogState::default(),
+            crash_recovery_dialog: CrashRecoveryDialogState::new(stale_checkpoint_exists),
         }
     }
 
@@ -121,7 +128,9 @@ impl eframe::App for TempusDeckApp {
         });
         self.show_info_windows(ctx, now, &mut actions);
         self.show_history_restore_dialog(ctx, &mut actions);
+        self.show_crash_recovery_dialog(ctx, &mut actions);
         let repaint_required = self.drain_actions(actions);
+        self.save_checkpoint_after_drain(now);
         // Task 5 spec R19: ONE immediate follow-up frame for an accepted change the
         // drain classified in the R18 matrix, then the unchanged running-only cadence.
         if repaint_required {
@@ -137,8 +146,10 @@ impl eframe::App for TempusDeckApp {
         }
     }
 
-    /// Clean-exit write of one cached snapshot; errors go to stderr.
+    /// Clean exit clears the checkpoint first, then writes one cached geometry
+    /// snapshot; errors go to stderr and shutdown continues.
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.clear_checkpoint_on_exit();
         if let Some(geometry) = self.latest_geometry {
             if let Err(error) = self.app_state.save_window_geometry(geometry) {
                 eprintln!("Failed to save window geometry: {error}");
