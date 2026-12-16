@@ -13,24 +13,22 @@ const CHECKPOINT_INTERVAL_SECONDS: i64 = 300;
 
 pub struct CheckpointStore {
     repository: CheckpointRepository,
-    last_saved_at: Option<UnixSeconds>,
     last_save_attempt_at: Option<UnixSeconds>,
     startup_crash_checkpoint: Option<CheckpointSnapshot>,
 }
 
 impl CheckpointStore {
-    /// Exactly one repository `load`. Seeds both cadence baselines from the
+    /// Exactly one repository `load`. Seeds the attempt baseline from the
     /// loaded `saved_at`; caches the loaded snapshot only when stale. Errors
     /// propagate to boot (R2/R3).
     pub fn new(repository: CheckpointRepository, now: UnixSeconds) -> Result<Self, StorageError> {
         let loaded = repository.load()?;
-        let last_saved_at = loaded.map(|snapshot| snapshot.saved_at);
+        let startup_attempt_baseline = loaded.map(|snapshot| snapshot.saved_at);
         let startup_crash_checkpoint =
             loaded.filter(|snapshot| interval_reached(now, snapshot.saved_at));
         Ok(Self {
             repository,
-            last_saved_at,
-            last_save_attempt_at: last_saved_at,
+            last_save_attempt_at: startup_attempt_baseline,
             startup_crash_checkpoint,
         })
     }
@@ -64,7 +62,6 @@ impl CheckpointStore {
     /// every cached cadence/startup value (R7, test 7).
     pub(crate) fn clear(&mut self) -> Result<(), StorageError> {
         self.repository.clear()?;
-        self.last_saved_at = None;
         self.last_save_attempt_at = None;
         self.startup_crash_checkpoint = None;
         Ok(())
@@ -77,17 +74,8 @@ impl CheckpointStore {
 
     fn attempt_save(&mut self, now: UnixSeconds) -> Result<bool, StorageError> {
         let outcome = self.repository.save(timestamp_only_snapshot(now));
-        match outcome {
-            Ok(()) => {
-                self.last_saved_at = Some(now);
-                self.last_save_attempt_at = Some(now);
-                Ok(true)
-            }
-            Err(error) => {
-                self.last_save_attempt_at = Some(now);
-                Err(error)
-            }
-        }
+        self.last_save_attempt_at = Some(now);
+        outcome.map(|()| true)
     }
 }
 
@@ -105,6 +93,19 @@ fn timestamp_only_snapshot(now: UnixSeconds) -> CheckpointSnapshot {
 /// A future `since` yields a negative diff and is never true.
 fn interval_reached(now: UnixSeconds, since: UnixSeconds) -> bool {
     now.seconds_since(since) >= CHECKPOINT_INTERVAL_SECONDS
+}
+
+#[cfg(test)]
+impl CheckpointStore {
+    /// Fresh empty in-memory store seeded with the given boot instant; used by
+    /// every `AppStateSources` fixture (spec 3.1) so the SQLite/
+    /// `CheckpointRepository` construction chain lives in exactly one place.
+    pub(crate) fn in_memory(now: UnixSeconds) -> Result<Self, StorageError> {
+        let connection =
+            rusqlite::Connection::open_in_memory().map_err(StorageError::from_rusqlite)?;
+        let repository = CheckpointRepository::new(connection)?;
+        Self::new(repository, now)
+    }
 }
 
 #[cfg(test)]

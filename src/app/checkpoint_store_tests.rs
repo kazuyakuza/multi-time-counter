@@ -10,7 +10,7 @@ fn in_memory_repository() -> CheckpointRepository {
 }
 
 fn open_store(now: i64) -> CheckpointStore {
-    CheckpointStore::new(in_memory_repository(), UnixSeconds::new(now)).unwrap()
+    CheckpointStore::in_memory(UnixSeconds::new(now)).unwrap()
 }
 
 fn seed_row(saved_at: i64, state: TimerState) -> CheckpointRepository {
@@ -122,6 +122,10 @@ fn clear_removes_checkpoint_and_restarts_schedule() {
     store.save_if_due(true, UnixSeconds::new(1000)).unwrap();
     store.clear().unwrap();
     assert_eq!(store.startup_crash_checkpoint(), None);
+    assert_eq!(saved_at_of(&store), None);
+    assert!(store.save_if_due(true, UnixSeconds::new(1001)).unwrap());
+    assert_eq!(saved_at_of(&store), Some(UnixSeconds::new(1001)));
+    store.clear().unwrap();
     let repository = repository_of(store);
     assert_eq!(repository.load().unwrap(), None);
     let mut fresh = CheckpointStore::new(repository, UnixSeconds::new(5000)).unwrap();
@@ -129,7 +133,7 @@ fn clear_removes_checkpoint_and_restarts_schedule() {
 }
 
 #[test]
-fn failed_save_is_throttled_300_seconds() {
+fn failed_save_is_throttled_for_300_seconds() {
     let mut connection = Connection::open_in_memory().unwrap();
     crate::persistence::apply_schema(&mut connection).unwrap();
     connection.execute_batch("PRAGMA query_only = ON;").unwrap();

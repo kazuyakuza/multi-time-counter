@@ -51,7 +51,7 @@ fn crash_pause_all_gate_has_the_same_300ms_window() {
 
 #[test]
 fn crash_gates_are_independent_of_each_other_and_existing_gates() {
-    let markers: [&dyn Fn(&mut DebounceClock); 7] = [
+    let markers: [&dyn Fn(&mut DebounceClock); 8] = [
         &|clock| clock.mark_used(1, DebounceAction::Transition(TimerAction::Pause)),
         &|clock| clock.mark_used(1, DebounceAction::OpenInfo),
         &|clock| clock.mark_used(1, DebounceAction::SaveDetails),
@@ -59,6 +59,7 @@ fn crash_gates_are_independent_of_each_other_and_existing_gates() {
         &|clock| clock.mark_creation_used(),
         &|clock| clock.mark_history_restore_prompt_used(),
         &|clock| clock.mark_history_restore_used(),
+        &|clock| clock.mark_pause_all_used(),
     ];
     for mark in markers {
         let (mut clock, _) = fake_clock();

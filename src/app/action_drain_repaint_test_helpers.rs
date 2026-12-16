@@ -11,8 +11,7 @@ use crate::app::window_geometry::WindowGeometryStore;
 use crate::app::CheckpointStore;
 use crate::domain::{EventKind, UnixSeconds};
 use crate::persistence::{
-    CheckpointRepository, SettingsRepository, StoredTimer, TimerDetailsUpdate, TimerRepository,
-    TimerTransition,
+    SettingsRepository, StoredTimer, TimerDetailsUpdate, TimerRepository, TimerTransition,
 };
 
 pub(super) fn local_repository() -> TimerRepository {
@@ -24,11 +23,7 @@ pub(super) fn local_sources(repository: TimerRepository) -> AppStateSources {
     AppStateSources {
         repository,
         window_geometry_store: WindowGeometryStore::new(settings).unwrap(),
-        checkpoint_store: CheckpointStore::new(
-            CheckpointRepository::new(Connection::open_in_memory().unwrap()).unwrap(),
-            UnixSeconds::new(0),
-        )
-        .unwrap(),
+        checkpoint_store: CheckpointStore::in_memory(UnixSeconds::new(0)).unwrap(),
         machine_timezone: "Europe/Lisbon".to_string(),
         database_path: PathBuf::from("unused.sqlite3"),
     }
