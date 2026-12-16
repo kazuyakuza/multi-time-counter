@@ -22,6 +22,34 @@ of the whole batch (all OP checklists PENDING); Wave 4 is next afterward.
 
 ## Recent Changes
 
+- Wave 4 Task 2 4.2–4.4 (2026-12-16): crash checkpoint implemented per
+  `20261215-wave4-task2-crash-checkpoint` and its normative front-end spec
+  (R1–R22/V1–V27, decision D2 = `now - saved_at >= 300`; equality stale, missing
+  or negative diff not). Commit A `1249e8c` added the egui-free `CheckpointStore`
+  (privately `AppState`-owned, the sole production boot `load`, immutable cached
+  stale decision, timestamp-only `None`/Running/`saved_at` marker, immediate first
+  RUNNING save + exact 299/300 s in-memory cadence with a separate 300 s
+  write-failure retry baseline, and the sole clean-exit clear), its nine real
+  in-memory SQLite tests, the private `app_state/checkpointing.rs` + verbatim
+  `app_state/geometry.rs` children, `AppStateSources.checkpoint_store`, the boot
+  chain and the `CheckpointStore` re-export; Commit B `ecb60ec` added the
+  shell-owned one-shot `CrashRecoveryDialogState` + real `egui::Modal`
+  (`crash_recovery_restore`, exact two Body labels, Restore-keep with no action,
+  per-id existing `Apply(Pause)` fallback, one-shot Pause-all focus,
+  `should_close()` Escape/backdrop dismissal), two independent 300 ms crash gates
+  in `debounce.rs`, the `CRASH_RECOVERY_DIALOG_SPACING` token, the
+  `tempus_deck_app/recovery.rs` child (post-drain scheduling skipped while the
+  prompt is open; `on_exit` clears before the geometry save) and eight new
+  egui-free tests. Container gate green (`ALL CHECKS PASSED`, exit 0, 285 tests —
+  268 baseline + 17 new); one `cargo fmt` fallback was used for the fmt-only
+  failure. Caller-approved plan amendment: clippy `-D warnings` (lib target, no
+  `--all-targets`) flags the not-yet-wired Step A API as dead code, so Step B
+  wiring was written before the single gate; commit semantics A-then-B preserved.
+  Docs refreshed (architecture.md mechanism, conventions §14 + §§2/5/7/8,
+  project-structure, this file). OP-T2-1..9 remain PENDING for the real Windows
+  operator pass — container success is never GUI/crash-process evidence; the
+  4.5a report carries V1–V27 evidence. Task 2 is NOT yet marked `[DONE]` (4.6);
+  no push.
 - 20261214 operator feedback batch CLOSED on `feat/operator-feedback-batch` (all 6
   tasks `[DONE]`, version 0.2.0, 262 container tests green). Key commits: `fbfa229`
   version bump to 0.2.0; Task 1 `5dee2f0` + `261b063` (geometry persistence,

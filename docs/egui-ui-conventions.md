@@ -28,6 +28,7 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
 - [11. Style policy (`style.rs`)](#11-style-policy-stylers)
 - [12. Info window (`egui::Window`)](#12-info-window-eguiwindow)
 - [13. History Remove/Restore (`egui::Modal`)](#13-history-removerestore-eguimodal)
+- [14. Crash recovery (`egui::Modal`)](#14-crash-recovery-eguimodal)
 
 ## 3. Tab structure
 
@@ -160,6 +161,13 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   closes the creation, both Restore, Transition, OpenInfo, SaveDetails or
   RemoveHistoryTimer gates, and marking any of those never closes Pause all; the button
   never marks the per-timer Transition gates of the timers it pauses.
+- **Crash-recovery gates (Wave 4 Task 2, spec R13):** the crash modal's `Restore`
+  and `Pause all` buttons use TWO INDEPENDENT global optional-instant gates
+  (`allow_crash_restore` / `mark_crash_restore_used`, `allow_crash_pause_all` /
+  `mark_crash_pause_all_used`) on the same 300 ms `DEBOUNCE_WINDOW`. Marking one
+  never closes the other or any pre-existing gate (including the Running tab's
+  separate `allow_pause_all`); neither uses a sentinel timer id nor a
+  `DebounceAction` key. Dismissal is not debounced. See §14.
 - **Combined creation gate (Wave 3 Task 1):** the one per-frame `allow_creation()` boolean
   feeds ALL creation controls — the three initial-time `DragValue` editors and the
   `New timer` button — through `ui.add_enabled`, so for 300 ms after an accepted click all
@@ -167,10 +175,12 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   never calls `mark_creation_used`; only `New timer` does, once and before queueing the
   copied `OffsetSegments`. Per-timer action gates stay independent.
 - Mandatory pattern for every clickable action: check `allow` / `allow_creation` /
-  `allow_history_restore_prompt` / `allow_history_restore` / `allow_pause_all` →
+  `allow_history_restore_prompt` / `allow_history_restore` / `allow_pause_all` /
+  `allow_crash_restore` / `allow_crash_pause_all` →
   render with `ui.add_enabled` → on click call the matching `mark_used` /
   `mark_creation_used` / `mark_history_restore_prompt_used` /
-  `mark_history_restore_used` / `mark_pause_all_used` →
+  `mark_history_restore_used` / `mark_pause_all_used` /
+  `mark_crash_restore_used` / `mark_crash_pause_all_used` →
   queue the action (`TabAction`). Never apply the action inline in the renderer.
 - `DebounceClock` is egui-free and uses an injected `Instant` clock for unit tests (moved
   to `src/app/debounce_tests.rs` via `#[path]` when the gate keys were generalized).
@@ -262,7 +272,14 @@ predicate is permitted.
   invalid Pause (stopped/paused between click and its turn) errors, rolls back only
   that timer's transaction and the drain continues with the remaining actions: no
   bulk rollback, no all-or-nothing atomicity, no new error surface. The accepted
-  changes are what set §6's `repaint_required`.
+   changes are what set §6's `repaint_required`.
+- **Crash-recovery Pause all (Wave 4 Task 2, §14):** NO new `TabAction` variant —
+  the crash modal queues one existing `TabAction::Apply { action: Pause }` per
+  click-time `AppState::running_timers()` id in ascending persisted-creation
+  slice order, and the SAME `ActionDrain` handles those actions with their
+  existing per-Apply timestamp, persistence, reload and §6 classification;
+  Restore queues nothing. The crash Pause-all gate is independent of the
+  Running-tab `allow_pause_all` gate (§5). No bulk repository path is added.
 - **Real examples:** `src/app/app_state.rs` (egui-free state; writes only via
   `TimerRepository`),   `src/app/action_drain.rs::ActionDrain::drain` (post-render drain returning
   `repaint_required` — Task 5 §6 — plus defensive reload, extracted from the shell),
@@ -276,7 +293,7 @@ predicate is permitted.
   `#[path]` split files, with in-memory SQLite like `persistence/tests/`.
 - Rendering files (`tabs.rs`, `timer_card.rs`, `tempus_deck_app.rs`, `initial_time_input.rs`,
   `info_window.rs`, `info_window_details.rs`, `history_restore_dialog.rs`,
-  `pause_all_button.rs`)
+  `crash_recovery_dialog.rs`, `pause_all_button.rs`)
   stay thin and untested; their egui-free logic lives in `info_window_state.rs` /
   `action_drain.rs` / `history_restore_dialog_state.rs`, so window behavior is testable
   without an egui context (sessions even
@@ -308,9 +325,16 @@ predicate is permitted.
   `src/app/info_window_derived_tests.rs` (declared from `src/app/info_window_state.rs`),
   `src/app/info_window_lifecycle_tests.rs` (nested `#[path]` child declared from
   `src/app/info_window_state_tests.rs`) and `src/app/debounce_tests.rs` (declared from
-  `src/app/debounce.rs`; the former inline tests moved out to respect the 200-line file
-  rule; incl. the Task 5 Pause-all 300 ms boundary and cross-gate independence);
-  persistence coverage in
+   `src/app/debounce.rs`; the former inline tests moved out to respect the 200-line file
+   rule; incl. the Task 5 Pause-all 300 ms boundary and cross-gate independence);
+   Wave 4 Task 2 adds `src/app/checkpoint_store_tests.rs` (declared from
+   `checkpoint_store.rs`, nine real in-memory SQLite / injected-time scenarios),
+   `src/app/crash_recovery_dialog_state_tests.rs` (declared from
+   `crash_recovery_dialog_state.rs`, five one-shot/focus/idempotence scenarios) and
+   `src/app/debounce_crash_recovery_tests.rs` (a SECOND `#[path]` child of
+   `debounce.rs` so the frozen `debounce_tests.rs` stays unchanged, three boundary
+   and cross-independence scenarios);
+   persistence coverage in
   `src/persistence/tests/timer_details_update_tests.rs`; inline `#[cfg(test)] mod tests` in
   `src/app/clock.rs`, `src/app/data_dir.rs`,
   `src/app/initial_time_draft.rs`. `src/app/tabs.rs`,
@@ -601,3 +625,74 @@ them through a confirm modal; nothing in this flow writes to the database.
   tests `src/app/app_state_history_tests.rs`,
   `src/app/action_drain_history_tests.rs`,
   `src/app/history_restore_dialog_state_tests.rs`.
+
+## 14. Crash recovery (`egui::Modal`)
+
+Wave 4 Task 2 (spec `.kilo/plans/20261215-wave4-task2-crash-checkpoint-frontend-spec.md`,
+R1–R22). A crash leaves the timestamp-only checkpoint row; the next boot shows a
+real one-shot modal offering Restore-keep or the Pause-all fallback. Nothing here
+replays timer state or adds a second checkpoint clear site.
+
+- **One-shot boot state:** `TempusDeckApp::with_state` reads the `AppState` cached
+  boot decision (`stale` iff `now - saved_at >= 300` seconds) BEFORE moving the
+  state, and constructs the egui-free `CrashRecoveryDialogState::new(stale)`.
+  The state is UI-session state owned by the shell (NOT in `AppState`, NOT in egui
+  memory) and has deliberately NO `open`/`reopen`/`evaluate` method: every
+  choice consumes the single boot prompt, which can never reappear in that
+  process (later saves, waiting, tab switches and History Restore never reopen
+  it). Only a new process with a newly evaluated stale boot row can show it.
+- **Modal composition (R9):** exactly
+  `egui::Modal::new(egui::Id::new("crash_recovery_restore")).show(ctx, ...)` with
+  the default centered foreground area, popup frame and input-blocking backdrop
+  — never `egui::Window`, `.open(...)`, a custom `Area`/backdrop color,
+  `show_viewport_*`, a second native viewport, a titlebar, a close icon or a
+  fixed width/height. Fixed content order: Body `TempusDeck did not close
+  cleanly.`, Body `Restore running timers from their saved timestamps?`,
+  `ui.add_space(style::CRASH_RECOVERY_DIALOG_SPACING)` (8.0), then ONE
+  `horizontal_wrapped` row with full-word `Restore` then full-word `Pause all`.
+  No timestamp, elapsed diff, count, timer list, error/loading row or extra
+  style token; default fonts, colors and theme.
+- **Focus and dismissal precedence (R12):** Resolve intent Restore first,
+  otherwise Pause all, otherwise `ModalResponse::should_close()` (Escape while
+  topmost or backdrop click) → `dismiss()`. `should_close()` owns Escape and
+  backdrop — never consume them separately. The one boot opening requests
+  focus exactly once on **Pause all** through `take_pause_all_focus_request()`
+  (never per frame); both choices stay keyboard-focusable standard buttons
+  whose full-word labels are their accessible names. Escape/backdrop queue no
+  action and leave RUNNING timers running (same timer-state effect as Restore).
+- **Restore-keep (R10):** mark `crash_restore_last_used` → `add_enabled` →
+  `confirm_restore()`. It queues no `TabAction`, mutates no timer, runs no
+  defensive reload, writes/clears no checkpoint and contributes no
+  `repaint_required` classification — the already-reloaded timers stay exactly
+  as persisted.
+- **Pause-all fallback (R11):** mark `crash_pause_all_last_used` →
+  `add_enabled` → `confirm_pause_all()`, and only on a true confirmation copy
+  the click-time `running_timers()` ids in slice order (ascending persisted
+  creation id, not newest-first card order) and queue one existing
+  `TabAction::Apply { timer_id, action: TimerAction::Pause }` per id. NO new
+  `TabAction` variant, bulk method, shared timestamp or per-timer debounce
+  marking; the existing `ActionDrain` supplies per-Apply persistence, reload,
+  info-window sync and the §6 accepted-change repaint classification. A
+  zero-RUNNING stale start queues an empty batch and still consumes the dialog.
+- **Debounced gates (§5):** two INDEPENDENT global optional-instant gates,
+  `allow_crash_restore` / `mark_crash_restore_used` and
+  `allow_crash_pause_all` / `mark_crash_pause_all_used`, both on the same
+  300 ms `DEBOUNCE_WINDOW`. The crash Pause-all gate is independent of the
+  Running tab's `allow_pause_all` and of every pre-existing gate. Dismissal is
+  not debounced; the closed dialog state is the second line of defense against
+  a duplicate confirmation.
+- **Shell order and cadence:** the crash modal renders between the History
+  restore modal and the single action drain; post-drain checkpoint scheduling
+  (`save_checkpoint_after_drain`) is SKIPPED while the prompt is open so the
+  stale row stays untouched, and resumes after dismissal in the same
+  post-drain position. Scheduling uses the one display `now`, adds no repaint
+  request (the two §6 sites remain exactly two), no clock read, thread, sleep
+  or timer. Clean exit (`on_exit`) clears the checkpoint ONCE before the
+  existing geometry write; no renderer, dialog choice or `Drop` clears it.
+- **Test placement:** egui-free `checkpoint_store_tests.rs` (nine store
+  scenarios via real in-memory SQLite and injected `UnixSeconds`),
+  `crash_recovery_dialog_state_tests.rs` (five one-shot/focus/idempotence
+  scenarios) and `debounce_crash_recovery_tests.rs` (three 300 ms boundary and
+  cross-independence scenarios); `crash_recovery_dialog.rs` is an untested
+  renderer by design (§8).
+

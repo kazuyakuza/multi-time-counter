@@ -1,13 +1,14 @@
 # Architecture
 
-> **Status (Wave 3 complete):** the timer domain model, time helpers, SQLite persistence
+> **Status (Wave 3 complete; Wave 4 Task 2 crash checkpoint implemented):** the timer
+> domain model, time helpers, SQLite persistence
 > core and the `app/` egui shell are implemented and unit-tested — shell, three tabs
 > (Running / History / Settings), timer cards with state-valid debounced actions, live
 > ticking via the running-only cadence plus the 20261214 Task 5 accepted-change
 > immediate repaint, the initial-time (backdating) creation input, and the
 > per-timer info window (name/comment editing in every state; all other data readonly,
-> especially once stopped). The settings module (`settings/`), the crash-checkpoint
-> scheduler and Windows packaging remain planned. Scope source of truth: `brief.md`.
+> especially once stopped). The settings module (`settings/`) and Windows packaging
+> remain planned. Scope source of truth: `brief.md`.
 
 Contents: [Module Map](#module-map-src) · [Data Flow](#data-flow) · [Boundary Rules](#boundary-rules) · [Critical Paths](#critical-paths) · [Working Notes](#working-notes-for-ai-agents)
 
@@ -196,8 +197,16 @@ to stderr with a non-zero exit and no window.
     excluded from same-frame visibility (R20). Q1 status: full fix implemented
     2026-12-14; operator confirmation pending (OP-T5-9) — container tests prove
     classification/wiring, not frame delivery.
+    Wave 4 Task 2 added `checkpoint_store.rs` (egui-free `CheckpointStore`, no clock
+    call, 300 s interval constant), the private `app_state/checkpointing.rs` +
+    `app_state/geometry.rs` children, the shell-owned one-shot
+    `crash_recovery_dialog_state.rs` rendered by `crash_recovery_dialog.rs`
+    (`egui::Modal`, two independent 300 ms crash gates in `debounce.rs`, style token
+    `CRASH_RECOVERY_DIALOG_SPACING`) and the orchestration child
+    `tempus_deck_app/recovery.rs` (post-drain scheduling skipped while the prompt is
+    open; `on_exit` clears before the geometry save).
     Planned: dialogs —
-   exit confirm and crash restore prompt (Wave 4), layout switching (Wave 5).
+   exit confirm (Wave 4), layout switching (Wave 5).
 - `settings/` (planned, Wave 5) — the user's settings choices (segment visibility, layout
   orientation, exit behavior, hourly-rate defaults). Segment-visibility validation already
   lives in `time/`.
@@ -211,8 +220,29 @@ to stderr with a non-zero exit and no window.
    timestamp, persistence and reload.
 2. Timestamps are written to SQLite at every state change; elapsed time is always
    recomputed from stored timestamps (app close/crash safe).
-3. Crash checkpoint: storage exists (`CheckpointRepository`). The 5-minute save schedule,
-   the clean-exit removal and the startup restore prompt are planned (Wave 4).
+3. Crash checkpoint (Wave 4 Task 2 — final mechanism, decision D2): the egui-free
+   `CheckpointStore` (owned privately by `AppState`, child `app_state/checkpointing.rs`)
+   owns `CheckpointRepository` and performs the ONLY production checkpoint `load` at boot,
+   before the window opens; it caches the startup decision — a row is stale iff
+   `now - saved_at >= 300` seconds (equality is stale; a missing row or a negative diff is
+   not) — and that cache is immutable for the process: it is the sole trigger for the
+   one-shot crash-recovery modal. While RUNNING timers exist the shell calls one
+   post-drain `save_checkpoint_if_due(display now)` per frame: the first RUNNING frame
+   saves immediately (no five-minute blind spot) and later saves fire only when the
+   in-memory baseline is at least 300 seconds old; a failed attempt is throttled by a
+   separate retry baseline (at most one failed DB write per 300 seconds;
+   `Failed to save checkpoint: {error}` on stderr). Every saved row is a timestamp-only
+   marker (`active_timer_id = None`, `snapshot_state = Running`, `saved_at = now`) — the
+   persisted timer timestamps remain the sole source of elapsed time and timer state; the
+   id/state columns are schema placeholders. Scheduling is suspended while the crash
+   prompt is open. Clean exit (`eframe::App::on_exit`) unconditionally clears the row
+   first (`Failed to clear checkpoint: {error}` on failure), then writes the window
+   geometry — the sole clear site; a crash leaves the row, so a later boot whose row diff
+   is at least 300 seconds shows the real `egui::Modal` (`crash_recovery_restore`) once:
+   `Restore` keeps the already-reloaded timers exactly as persisted (no mutation, no
+   clear) or `Pause all` queues one existing `Apply(Pause)` per click-time RUNNING id;
+   Escape/backdrop keep timers running. Task 3's exit-behavior options must preserve this
+   same `on_exit` clear for every accepted clean close.
 4. UI reads in-memory `AppState` lists every frame (immediate mode); button clicks
    queue `TabActions` that the shell drains after rendering (after the open info
    windows and, when open, the History restore modal — Task 4) in a single drain
@@ -255,7 +285,9 @@ to stderr with a non-zero exit and no window.
 
 - Timer lifecycle correctness (state machine + event recording) — implemented in Wave 1;
   exercised by Wave 3 UI.
-- Crash/close recovery (checkpoint + recompute) — storage in Wave 1; scheduling in Wave 4.
+- Crash/close recovery (checkpoint + recompute) — storage in Wave 1; checkpoint
+  scheduling and the one-shot recovery modal implemented in Wave 4 Task 2; Task 3
+  close behavior remains planned.
 - Settings invariants (segments never both hidden; rate immutability) — segment rule
   implemented in Wave 1; settings UI in Wave 5.
 
