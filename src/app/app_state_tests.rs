@@ -9,6 +9,10 @@ use crate::domain::{
 };
 use crate::persistence::{TimerTransition, TimerUpdateError};
 
+#[cfg(test)]
+#[path = "app_state_reopen_recompute_tests.rs"]
+mod reopen_recompute_tests;
+
 fn start_request() -> TimerStartRequest {
     TimerStartRequest {
         name: None,

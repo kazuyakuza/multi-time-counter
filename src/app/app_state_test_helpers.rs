@@ -32,3 +32,12 @@ pub(super) fn sources(repository: TimerRepository) -> AppStateSources {
         database_path: PathBuf::from("unused.sqlite3"),
     }
 }
+
+/// Simulates an app restart over the SAME in-memory database: destructures the
+/// state to recover its repository (connection and every persisted row) and
+/// boots a fresh `AppState` from it, exactly like the production boot chain
+/// (`main.rs::boot_app_state` → `AppState::new` → `reload_from_db`).
+pub(super) fn restart(state: AppState) -> AppState {
+    let AppState { repository, .. } = state;
+    AppState::new(sources(repository)).unwrap()
+}
