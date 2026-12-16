@@ -4,6 +4,7 @@
 use rusqlite::Connection;
 
 use crate::app::CheckpointStore;
+use crate::app::ExitBehaviorStore;
 use crate::persistence::SettingsRepository;
 
 use super::*;
@@ -25,6 +26,14 @@ pub(super) fn in_memory_geometry_store() -> WindowGeometryStore {
     WindowGeometryStore::new(settings).unwrap()
 }
 
+/// Default in-memory exit store on a settings connection SEPARATE from the
+/// geometry store's (spec 3.1); every fixture boots with the persisted
+/// default `notify`.
+pub(super) fn in_memory_exit_behavior_store() -> ExitBehaviorStore {
+    let settings = SettingsRepository::new(Connection::open_in_memory().unwrap()).unwrap();
+    ExitBehaviorStore::new(settings).unwrap()
+}
+
 /// Empty in-memory checkpoint store with a FIXED injected boot time for the
 /// existing `AppState` fixtures (spec 3.1); no fixture writes a checkpoint.
 pub(super) fn in_memory_checkpoint_store() -> CheckpointStore {
@@ -35,6 +44,7 @@ pub(super) fn sources(repository: TimerRepository) -> AppStateSources {
     AppStateSources {
         repository,
         window_geometry_store: in_memory_geometry_store(),
+        exit_behavior_store: in_memory_exit_behavior_store(),
         checkpoint_store: in_memory_checkpoint_store(),
         machine_timezone: "Europe/Lisbon".to_string(),
         database_path: PathBuf::from("unused.sqlite3"),

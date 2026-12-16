@@ -9,6 +9,7 @@ use super::*;
 use crate::app::app_state_sources::AppStateSources;
 use crate::app::window_geometry::WindowGeometryStore;
 use crate::app::CheckpointStore;
+use crate::app::ExitBehaviorStore;
 use crate::domain::{EventKind, UnixSeconds};
 use crate::persistence::{SettingsRepository, StoredTimer, TimerRepository, TimerTransition};
 
@@ -18,9 +19,11 @@ pub(super) fn local_repository() -> TimerRepository {
 
 pub(super) fn local_sources(repository: TimerRepository) -> AppStateSources {
     let settings = SettingsRepository::new(Connection::open_in_memory().unwrap()).unwrap();
+    let exit_settings = SettingsRepository::new(Connection::open_in_memory().unwrap()).unwrap();
     AppStateSources {
         repository,
         window_geometry_store: WindowGeometryStore::new(settings).unwrap(),
+        exit_behavior_store: ExitBehaviorStore::new(exit_settings).unwrap(),
         checkpoint_store: CheckpointStore::in_memory(UnixSeconds::new(0)).unwrap(),
         machine_timezone: "Europe/Lisbon".to_string(),
         database_path: PathBuf::from("unused.sqlite3"),

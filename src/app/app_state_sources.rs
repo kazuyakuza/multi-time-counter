@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use super::checkpoint_store::CheckpointStore;
+use super::exit_behavior::ExitBehaviorStore;
 use super::window_geometry::WindowGeometryStore;
 use crate::persistence::TimerRepository;
 
@@ -10,6 +11,7 @@ use crate::persistence::TimerRepository;
 pub struct AppStateSources {
     pub repository: TimerRepository,
     pub window_geometry_store: WindowGeometryStore,
+    pub exit_behavior_store: ExitBehaviorStore,
     pub checkpoint_store: CheckpointStore,
     pub machine_timezone: String,
     pub database_path: PathBuf,

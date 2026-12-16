@@ -22,9 +22,11 @@ use crate::persistence::{
 
 use super::app_state_sources::AppStateSources;
 use super::checkpoint_store::CheckpointStore;
+use super::exit_behavior::ExitBehaviorStore;
 use super::window_geometry::WindowGeometryStore;
 
 mod checkpointing;
+mod exit_behavior;
 mod geometry;
 mod history_removals;
 use history_removals::HistoryRemovals;
@@ -33,6 +35,7 @@ pub struct AppState {
     repository: TimerRepository,
     window_geometry_store: WindowGeometryStore,
     checkpoint_store: CheckpointStore,
+    exit_behavior_store: ExitBehaviorStore,
     machine_timezone: String,
     database_path: PathBuf,
     running_timers: Vec<StoredTimer>,
@@ -48,6 +51,7 @@ impl AppState {
             repository: sources.repository,
             window_geometry_store: sources.window_geometry_store,
             checkpoint_store: sources.checkpoint_store,
+            exit_behavior_store: sources.exit_behavior_store,
             machine_timezone: sources.machine_timezone,
             database_path: sources.database_path,
             running_timers: Vec::new(),

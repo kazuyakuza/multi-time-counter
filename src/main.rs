@@ -13,7 +13,8 @@ use eframe::egui;
 
 use tempusdeck::app::{
     boot_data_dir, launch_size, now_unix, AppState, AppStateSources, BootError, CheckpointStore,
-    LaunchInput, TempusDeckApp, TimerCounts, WindowGeometryStore, DATABASE_FILE_NAME,
+    ExitBehaviorStore, LaunchInput, TempusDeckApp, TimerCounts, WindowGeometryStore,
+    DATABASE_FILE_NAME,
 };
 use tempusdeck::persistence::{
     CheckpointRepository, SettingsRepository, StorageError, TimerRepository,
@@ -51,9 +52,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 /// Boot chain: data dir → database path → timer connection/repository →
 /// settings connection/repository → window-geometry store (its single boot
-/// read) → checkpoint connection/repository → checkpoint store (its single
-/// boot load) → timezone → state. Any connection/schema/get failure maps
-/// through the existing `BootError::Storage` (spec §2).
+/// read) → second settings connection/repository → exit-behavior store (its
+/// single boot read/default write) → checkpoint connection/repository →
+/// checkpoint store (its single boot load) → timezone → state. Any
+/// connection/schema/get failure maps through the existing `BootError::Storage`
+/// (spec §2).
 fn boot_app_state() -> Result<AppState, BootError> {
     let data_directory = boot_data_dir()?;
     let database_path = data_directory.join(DATABASE_FILE_NAME);
@@ -64,6 +67,10 @@ fn boot_app_state() -> Result<AppState, BootError> {
         rusqlite::Connection::open(&database_path).map_err(StorageError::from_rusqlite)?;
     let settings_repository = SettingsRepository::new(settings_connection)?;
     let window_geometry_store = WindowGeometryStore::new(settings_repository)?;
+    let exit_settings_connection =
+        rusqlite::Connection::open(&database_path).map_err(StorageError::from_rusqlite)?;
+    let exit_settings_repository = SettingsRepository::new(exit_settings_connection)?;
+    let exit_behavior_store = ExitBehaviorStore::new(exit_settings_repository)?;
     let checkpoint_connection =
         rusqlite::Connection::open(&database_path).map_err(StorageError::from_rusqlite)?;
     let checkpoint_repository = CheckpointRepository::new(checkpoint_connection)?;
@@ -72,6 +79,7 @@ fn boot_app_state() -> Result<AppState, BootError> {
     Ok(AppState::new(AppStateSources {
         repository,
         window_geometry_store,
+        exit_behavior_store,
         checkpoint_store,
         machine_timezone,
         database_path,
