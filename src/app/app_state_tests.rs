@@ -13,6 +13,10 @@ use crate::persistence::{TimerTransition, TimerUpdateError};
 #[path = "app_state_reopen_recompute_tests.rs"]
 mod reopen_recompute_tests;
 
+#[cfg(test)]
+#[path = "app_state_checkpoint_boot_tests.rs"]
+mod checkpoint_boot_tests;
+
 fn start_request() -> TimerStartRequest {
     TimerStartRequest {
         name: None,
