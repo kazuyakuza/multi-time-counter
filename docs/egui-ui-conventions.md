@@ -168,14 +168,14 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   `mark_crash_pause_all_used`) on the same 300 ms `DEBOUNCE_WINDOW`. Marking one
   never closes the other or any pre-existing gate (including the Running tab's
   separate `allow_pause_all`); neither uses a sentinel timer id nor a
-   `DebounceAction` key. Dismissal is not debounced. See §14.
+  `DebounceAction` key. Dismissal is not debounced. See §14.
 - **Exit-dialog gates (Wave 4 Task 3, spec R9):** the exit modal's `Close` and `Cancel`
-   buttons use TWO INDEPENDENT global optional-instant gates
-   (`allow_exit_close` / `mark_exit_close_used`, `allow_exit_cancel` /
-   `mark_exit_cancel_used`) on the same 300 ms `DEBOUNCE_WINDOW`. Marking one never
-   closes the other or any pre-existing gate; Escape/backdrop dismissal is NOT
-   debounced, and automatic pause/stop-on-close marks neither gate. Neither uses a
-   sentinel timer id nor a `DebounceAction` key. See §15.
+  buttons use TWO INDEPENDENT global optional-instant gates
+  (`allow_exit_close` / `mark_exit_close_used`, `allow_exit_cancel` /
+  `mark_exit_cancel_used`) on the same 300 ms `DEBOUNCE_WINDOW`. Marking one never
+  closes the other or any pre-existing gate; Escape/backdrop dismissal is NOT
+  debounced, and automatic pause/stop-on-close marks neither gate. Neither uses a
+  sentinel timer id nor a `DebounceAction` key. See §15.
 - **Combined creation gate (Wave 3 Task 1):** the one per-frame `allow_creation()` boolean
   feeds ALL creation controls — the three initial-time `DragValue` editors and the
   `New timer` button — through `ui.add_enabled`, so for 300 ms after an accepted click all
@@ -352,18 +352,18 @@ predicate is permitted.
    `src/app/crash_recovery_dialog_state_tests.rs` (declared from
    `crash_recovery_dialog_state.rs`, five one-shot/focus/idempotence scenarios) and
    `src/app/debounce_crash_recovery_tests.rs` (a SECOND `#[path]` child of
-    `debounce.rs` so the frozen `debounce_tests.rs` stays unchanged, three boundary
-    and cross-independence scenarios);
-    Wave 4 Task 3 adds `src/app/exit_behavior_tests.rs` (seven codec/default/directive/
-    store scenarios via real in-memory SQLite), `src/app/exit_confirm_dialog_state_tests.rs`
-    (five one-shot open/focus/confirm/dismiss/reopen scenarios),
-    `src/app/debounce_exit_tests.rs` (a THIRD `#[path]` child of `debounce.rs` so the
-    frozen `debounce_tests.rs` stays unchanged, three boundary/cross-independence
-    scenarios) and `src/app/action_drain_exit_tests.rs` (two Stop-all and
-    stale-continuation drain scenarios declared from `action_drain.rs`, reusing the
-    Pause-all fixtures); the renderer files `exit_confirm_dialog.rs` and
-    `tempus_deck_app/exit.rs` are untested by design (§15).
-    persistence coverage in
+   `debounce.rs` so the frozen `debounce_tests.rs` stays unchanged, three boundary
+   and cross-independence scenarios);
+   Wave 4 Task 3 adds `src/app/exit_behavior_tests.rs` (seven codec/default/directive/
+   store scenarios via real in-memory SQLite), `src/app/exit_confirm_dialog_state_tests.rs`
+   (five one-shot open/focus/confirm/dismiss/reopen scenarios),
+   `src/app/debounce_exit_tests.rs` (a THIRD `#[path]` child of `debounce.rs` so the
+   frozen `debounce_tests.rs` stays unchanged, three boundary/cross-independence
+   scenarios) and `src/app/action_drain_exit_tests.rs` (two Stop-all and
+   stale-continuation drain scenarios declared from `action_drain.rs`, reusing the
+   Pause-all fixtures); the renderer files `exit_confirm_dialog.rs` and
+   `tempus_deck_app/exit.rs` are untested by design (§15).
+   persistence coverage in
   `src/persistence/tests/timer_details_update_tests.rs`; inline `#[cfg(test)] mod tests` in
   `src/app/clock.rs`, `src/app/data_dir.rs`,
   `src/app/initial_time_draft.rs`. `src/app/tabs.rs`,

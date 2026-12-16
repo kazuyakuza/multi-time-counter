@@ -1,6 +1,7 @@
 # Architecture
 
-> **Status (Wave 3 complete; Wave 4 Task 2 crash checkpoint implemented):** the timer
+> **Status (Wave 3 complete; Wave 4 Tasks 2–3 crash checkpoint and exit-behavior close
+> flow implemented):** the timer
 > domain model, time helpers, SQLite persistence
 > core and the `app/` egui shell are implemented and unit-tested — shell, three tabs
 > (Running / History / Settings), timer cards with state-valid debounced actions, live
@@ -17,8 +18,10 @@ Contents: [Module Map](#module-map-src) · [Data Flow](#data-flow) · [Boundary 
 Crate `tempusdeck`. `src/lib.rs` exposes `app`, `domain`, `persistence` and `time`.
 `src/main.rs` is the binary entry point: it boots the app state (data dir → database
 path → timer connection/repository → settings connection/repository → window-geometry
-store single boot read → checkpoint connection/repository → `CheckpointStore` single
-boot load → machine timezone) before `eframe::run_native` (Wave 4 Task 2), then opens the
+store single boot read → second settings connection/repository → exit-behavior store
+single boot read/default materialization → checkpoint connection/repository →
+`CheckpointStore` single boot load → machine timezone) before `eframe::run_native`
+(Wave 4 Tasks 2–3), then opens the
 window at the restored persisted geometry when a valid record exists, otherwise at the
 vertical content-fit fallback, via `TempusDeckApp::with_state`; boot failures propagate
 to stderr with a non-zero exit and no window.
