@@ -18,18 +18,15 @@ const BEHAVIORS: [(ExitBehavior, &str); 4] = [
     (ExitBehavior::StopAll, "stop_all"),
 ];
 
-fn assert_row_and_reconstruction(
-    store: ExitBehaviorStore,
-    expected_text: &str,
-    expected: ExitBehavior,
-) {
+fn assert_row_and_reconstruction(store: ExitBehaviorStore, expected: (ExitBehavior, &str)) {
+    let (expected_behavior, expected_text) = expected;
     let ExitBehaviorStore { repository, .. } = store;
     assert_eq!(
         repository.get(EXIT_BEHAVIOR_KEY).unwrap(),
         Some(expected_text.to_string())
     );
     let reconstructed = ExitBehaviorStore::new(repository).unwrap();
-    assert_eq!(reconstructed.behavior(), expected);
+    assert_eq!(reconstructed.behavior(), expected_behavior);
 }
 
 #[test]
@@ -78,7 +75,7 @@ fn close_directive_covers_running_and_no_running_matrix() {
 fn missing_row_persists_notify_and_survives_reconstruction() {
     let store = ExitBehaviorStore::new(in_memory_settings()).unwrap();
     assert_eq!(store.behavior(), ExitBehavior::Notify);
-    assert_row_and_reconstruction(store, "notify", ExitBehavior::Notify);
+    assert_row_and_reconstruction(store, (ExitBehavior::Notify, "notify"));
 }
 
 #[test]
@@ -87,7 +84,7 @@ fn malformed_row_falls_back_and_rewrites_notify() {
     settings.set(EXIT_BEHAVIOR_KEY, "Notify").unwrap();
     let store = ExitBehaviorStore::new(settings).unwrap();
     assert_eq!(store.behavior(), ExitBehavior::Notify);
-    assert_row_and_reconstruction(store, "notify", ExitBehavior::Notify);
+    assert_row_and_reconstruction(store, (ExitBehavior::Notify, "notify"));
 }
 
 #[test]
@@ -95,7 +92,7 @@ fn every_option_save_reconstruct_round_trip() {
     for (behavior, text) in BEHAVIORS {
         let mut store = ExitBehaviorStore::new(in_memory_settings()).unwrap();
         store.save(behavior).unwrap();
-        assert_row_and_reconstruction(store, text, behavior);
+        assert_row_and_reconstruction(store, (behavior, text));
     }
 }
 
@@ -110,5 +107,5 @@ fn behavior_is_cached_after_boot_read() {
         .set(EXIT_BEHAVIOR_KEY, "pause_all")
         .unwrap();
     assert_eq!(store.behavior(), ExitBehavior::Close);
-    assert_row_and_reconstruction(store, "pause_all", ExitBehavior::PauseAll);
+    assert_row_and_reconstruction(store, (ExitBehavior::PauseAll, "pause_all"));
 }
