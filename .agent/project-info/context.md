@@ -28,8 +28,9 @@ of the whole batch (all OP checklists PENDING); Wave 4 is next afterward.
   or negative diff not). Commit A `1249e8c` added the egui-free `CheckpointStore`
   (privately `AppState`-owned, the sole production boot `load`, immutable cached
   stale decision, timestamp-only `None`/Running/`saved_at` marker, immediate first
-  RUNNING save + exact 299/300 s in-memory cadence with a separate 300 s
-  write-failure retry baseline, and the sole clean-exit clear), its nine real
+  RUNNING save + exact 299/300 s in-memory cadence whose single attempt baseline
+  is advanced by every save (300 s write-failure throttle), and the sole
+  clean-exit clear), its nine real
   in-memory SQLite tests, the private `app_state/checkpointing.rs` + verbatim
   `app_state/geometry.rs` children, `AppStateSources.checkpoint_store`, the boot
   chain and the `CheckpointStore` re-export; Commit B `ecb60ec` added the

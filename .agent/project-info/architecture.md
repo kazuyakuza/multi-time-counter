@@ -17,7 +17,8 @@ Contents: [Module Map](#module-map-src) · [Data Flow](#data-flow) · [Boundary 
 Crate `tempusdeck`. `src/lib.rs` exposes `app`, `domain`, `persistence` and `time`.
 `src/main.rs` is the binary entry point: it boots the app state (data dir → database
 path → timer connection/repository → settings connection/repository → window-geometry
-store single boot read → machine timezone) before `eframe::run_native`, then opens the
+store single boot read → checkpoint connection/repository → `CheckpointStore` single
+boot load → machine timezone) before `eframe::run_native` (Wave 4 Task 2), then opens the
 window at the restored persisted geometry when a valid record exists, otherwise at the
 vertical content-fit fallback, via `TempusDeckApp::with_state`; boot failures propagate
 to stderr with a non-zero exit and no window.
@@ -229,9 +230,9 @@ to stderr with a non-zero exit and no window.
    one-shot crash-recovery modal. While RUNNING timers exist the shell calls one
    post-drain `save_checkpoint_if_due(display now)` per frame: the first RUNNING frame
    saves immediately (no five-minute blind spot) and later saves fire only when the
-   in-memory baseline is at least 300 seconds old; a failed attempt is throttled by a
-   separate retry baseline (at most one failed DB write per 300 seconds;
-   `Failed to save checkpoint: {error}` on stderr). Every saved row is a timestamp-only
+   single in-memory attempt baseline is at least 300 seconds old; every attempt
+   advances that baseline, so failed saves are throttled (at most one failed DB write
+   per 300 seconds; `Failed to save checkpoint: {error}` on stderr). Every saved row is a timestamp-only
    marker (`active_timer_id = None`, `snapshot_state = Running`, `saved_at = now`) — the
    persisted timer timestamps remain the sole source of elapsed time and timer state; the
    id/state columns are schema placeholders. Scheduling is suspended while the crash

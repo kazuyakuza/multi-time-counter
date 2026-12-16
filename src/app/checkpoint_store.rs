@@ -1,6 +1,6 @@
 //! egui-free crash-checkpoint store: owns `CheckpointRepository`, performs the
-//! sole boot `load`, caches the stale startup decision, tracks the in-memory
-//! cadence/retry baselines, saves due timestamp-only snapshots and clears on
+//! sole boot `load`, caches the stale startup decision, tracks the single
+//! in-memory attempt baseline, saves due timestamp-only snapshots and clears on
 //! clean exit. No eframe/egui import and no wall-clock call — every `now` is
 //! supplied by the caller (spec 3.2, R15).
 
@@ -41,8 +41,8 @@ impl CheckpointStore {
 
     /// R4 scheduling: no RUNNING timers → `Ok(false)` with no write and no
     /// baseline change; otherwise attempt only when the attempt baseline is
-    /// ≥ 300 s old (or `None`). Success sets BOTH baselines to `now` and
-    /// returns `Ok(true)`; failure sets ONLY the attempt baseline and
+    /// ≥ 300 s old (or `None`). Every attempt — success or failure — advances
+    /// that single baseline to `now`: success returns `Ok(true)`, failure
     /// returns the error (300-second write-failure throttle, R6).
     pub(crate) fn save_if_due(
         &mut self,
