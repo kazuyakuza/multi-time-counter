@@ -29,6 +29,7 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
 - [12. Info window (`egui::Window`)](#12-info-window-eguiwindow)
 - [13. History Remove/Restore (`egui::Modal`)](#13-history-removerestore-eguimodal)
 - [14. Crash recovery (`egui::Modal`)](#14-crash-recovery-eguimodal)
+- [15. Exit behavior & close interception (`egui::Modal` + viewport commands)](#15-exit-behavior--close-interception-egui-modal--viewport-commands)
 
 ## 3. Tab structure
 
@@ -167,7 +168,14 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   `mark_crash_pause_all_used`) on the same 300 ms `DEBOUNCE_WINDOW`. Marking one
   never closes the other or any pre-existing gate (including the Running tab's
   separate `allow_pause_all`); neither uses a sentinel timer id nor a
-  `DebounceAction` key. Dismissal is not debounced. See §14.
+   `DebounceAction` key. Dismissal is not debounced. See §14.
+- **Exit-dialog gates (Wave 4 Task 3, spec R9):** the exit modal's `Close` and `Cancel`
+   buttons use TWO INDEPENDENT global optional-instant gates
+   (`allow_exit_close` / `mark_exit_close_used`, `allow_exit_cancel` /
+   `mark_exit_cancel_used`) on the same 300 ms `DEBOUNCE_WINDOW`. Marking one never
+   closes the other or any pre-existing gate; Escape/backdrop dismissal is NOT
+   debounced, and automatic pause/stop-on-close marks neither gate. Neither uses a
+   sentinel timer id nor a `DebounceAction` key. See §15.
 - **Combined creation gate (Wave 3 Task 1):** the one per-frame `allow_creation()` boolean
   feeds ALL creation controls — the three initial-time `DragValue` editors and the
   `New timer` button — through `ui.add_enabled`, so for 300 ms after an accepted click all
@@ -176,11 +184,13 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   copied `OffsetSegments`. Per-timer action gates stay independent.
 - Mandatory pattern for every clickable action: check `allow` / `allow_creation` /
   `allow_history_restore_prompt` / `allow_history_restore` / `allow_pause_all` /
-  `allow_crash_restore` / `allow_crash_pause_all` →
+  `allow_crash_restore` / `allow_crash_pause_all` / `allow_exit_close` /
+  `allow_exit_cancel` →
   render with `ui.add_enabled` → on click call the matching `mark_used` /
   `mark_creation_used` / `mark_history_restore_prompt_used` /
   `mark_history_restore_used` / `mark_pause_all_used` /
-  `mark_crash_restore_used` / `mark_crash_pause_all_used` →
+  `mark_crash_restore_used` / `mark_crash_pause_all_used` /
+  `mark_exit_close_used` / `mark_exit_cancel_used` →
   queue the action (`TabAction`). Never apply the action inline in the renderer.
 - `DebounceClock` is egui-free and uses an injected `Instant` clock for unit tests (moved
   to `src/app/debounce_tests.rs` via `#[path]` when the gate keys were generalized).
@@ -235,13 +245,20 @@ predicate is permitted.
 - State lives in `AppState` (egui-free); UI files are thin renderers and delegators.
 - User actions are queued as `TabAction` and drained by the shell after rendering. The
   shell `update` order is fixed: one-shot sizing (restore-first, §10) → in-memory
-  geometry snapshot capture (§10) → one display `now_unix()` → cards →
+  geometry snapshot capture (§10) → frame action vector + native close interception
+  (Wave 4 Task 3, §15) → one display `now_unix()` → cards →
   currently open info windows (same frame `now`) → History restore modal, only while
   open (20261214 Task 4, §13) → crash-recovery modal, only while its one-shot boot
-  state is open (Wave 4 Task 2, §14) → one action drain returning `repaint_required`
+  state is open (Wave 4 Task 2, §14) → exit confirmation modal, only while open and
+  last/topmost (Wave 4 Task 3, §15) → one action drain returning `repaint_required`
   → post-drain checkpoint scheduling `save_checkpoint_after_drain(display now)`,
   skipped while the crash prompt is open → one immediate `ctx.request_repaint()` iff
-  the drain returned `repaint_required` → running-only 250 ms cadence (20261214 Task 5, §6).
+  the drain returned `repaint_required` → running-only 250 ms cadence (20261214 Task 5, §6)
+  → deferred `close_after_drain_if_authorized` (Wave 4 Task 3, §15).
+- **Exit behavior (Wave 4 Task 3, §15):** NO new `TabAction` — the interception child
+  queues one existing `Apply(Pause)`/`Apply(Stop)` per request-time RUNNING id; the
+  drain's existing rollback-and-continue and §6 classification apply; the programmatic
+  Close is sent only after the complete drain and both post-drain repaint sites.
 - NO direct DB writes from UI code: all writes go through `AppState` → `TimerRepository`.
 - NO per-frame DB reads: DB access only at boot and on `reload_from_db()` after state
   changes or error recovery, plus the window-geometry boot `get` and single clean-exit
@@ -295,7 +312,8 @@ predicate is permitted.
   `#[path]` split files, with in-memory SQLite like `persistence/tests/`.
 - Rendering files (`tabs.rs`, `timer_card.rs`, `tempus_deck_app.rs`, `initial_time_input.rs`,
   `info_window.rs`, `info_window_details.rs`, `history_restore_dialog.rs`,
-  `crash_recovery_dialog.rs`, `pause_all_button.rs`)
+  `crash_recovery_dialog.rs`, `pause_all_button.rs`, `exit_confirm_dialog.rs`,
+  `tempus_deck_app/exit.rs`)
   stay thin and untested; their egui-free logic lives in `info_window_state.rs` /
   `action_drain.rs` / `history_restore_dialog_state.rs`, so window behavior is testable
   without an egui context (sessions even
@@ -334,9 +352,18 @@ predicate is permitted.
    `src/app/crash_recovery_dialog_state_tests.rs` (declared from
    `crash_recovery_dialog_state.rs`, five one-shot/focus/idempotence scenarios) and
    `src/app/debounce_crash_recovery_tests.rs` (a SECOND `#[path]` child of
-   `debounce.rs` so the frozen `debounce_tests.rs` stays unchanged, three boundary
-   and cross-independence scenarios);
-   persistence coverage in
+    `debounce.rs` so the frozen `debounce_tests.rs` stays unchanged, three boundary
+    and cross-independence scenarios);
+    Wave 4 Task 3 adds `src/app/exit_behavior_tests.rs` (seven codec/default/directive/
+    store scenarios via real in-memory SQLite), `src/app/exit_confirm_dialog_state_tests.rs`
+    (five one-shot open/focus/confirm/dismiss/reopen scenarios),
+    `src/app/debounce_exit_tests.rs` (a THIRD `#[path]` child of `debounce.rs` so the
+    frozen `debounce_tests.rs` stays unchanged, three boundary/cross-independence
+    scenarios) and `src/app/action_drain_exit_tests.rs` (two Stop-all and
+    stale-continuation drain scenarios declared from `action_drain.rs`, reusing the
+    Pause-all fixtures); the renderer files `exit_confirm_dialog.rs` and
+    `tempus_deck_app/exit.rs` are untested by design (§15).
+    persistence coverage in
   `src/persistence/tests/timer_details_update_tests.rs`; inline `#[cfg(test)] mod tests` in
   `src/app/clock.rs`, `src/app/data_dir.rs`,
   `src/app/initial_time_draft.rs`. `src/app/tabs.rs`,
@@ -697,3 +724,76 @@ replays timer state or adds a second checkpoint clear site.
   scenarios) and `debounce_crash_recovery_tests.rs` (three 300 ms boundary and
   cross-independence scenarios); `crash_recovery_dialog.rs` is an untested
   renderer by design (§8).
+
+## 15. Exit behavior & close interception (`egui::Modal` + viewport commands)
+
+Wave 4 Task 3 (spec `.kilo/plans/20261215-wave4-task3-exit-behavior-frontend-spec.md`,
+R1–R22). A boot-cached SQLite setting governs how a native close request is handled
+while timers are RUNNING. Settings-tab controls are Wave 5; the real close
+confirmation modal is the only new visible UI.
+
+- **Store contract:** `exit_behavior.rs` is egui-free: `ExitBehavior` has exactly
+  `close`/`notify`/`pause_all`/`stop_all` (strict lowercase codec — no trimming or case
+  folding) with `notify` the sole default. `ExitBehaviorStore` owns
+  `SettingsRepository` under key `exit.behavior`, performs exactly ONE boot `get` and
+  caches the value: a valid row wins with no write, while a missing/malformed row
+  selects `Notify` and writes one canonical `notify` upsert before the window opens
+  (storage failures remain `BootError::Storage`). Every later read hits the cache; a
+  direct repository mutation cannot change it until a successful `save` or a new
+  process. `main.rs` opens a SECOND independent settings connection between the
+  geometry store and the checkpoint connection, and `AppState` privately owns the
+  store (the private `app_state/exit_behavior.rs` child exposes only the cached
+  accessor). Only `ExitBehaviorStore` is re-exported from `app/`.
+- **Decision matrix:**
+
+  | Stored behavior | ≥1 RUNNING timer | Zero RUNNING timers |
+  |---|---|---|
+  | `close` | Close directly | Close directly |
+  | `notify` | Cancel request, show confirmation | Close directly |
+  | `pause_all` | Cancel, queue `Apply(Pause)`, close after drain | Close directly, no batch |
+  | `stop_all` | Cancel, queue `Apply(Stop)`, close after drain | Close directly, no batch |
+
+  The pure `(behavior, has_running_timers)` matrix is the only decision table;
+  Paused/Stopped/empty sessions always close directly for every option and receive no
+  action.
+- **Modal composition:** exactly
+  `egui::Modal::new(egui::Id::new("exit_confirm_close")).show(ctx, ...)` with the
+  default centered foreground area, popup frame and input-blocking backdrop — never
+  `egui::Window`, `.open(...)`, a custom `Area`/backdrop color, `show_viewport_*`, a
+  second viewport, a titlebar/close icon or a fixed width/height. Fixed content order:
+  Body `Timers are still running.`, Body `Close TempusDeck?`,
+  `ui.add_space(style::EXIT_CONFIRM_DIALOG_SPACING)` (8.0), then ONE `horizontal_wrapped`
+  row with full-word `Close` then full-word `Cancel` — no count, timer list, timestamp,
+  checkbox, error/loading row, extra button or extra style token. §6's two repaint sites
+  and §14's crash semantics are unchanged.
+- **Focus and dismissal precedence:** resolve intent Close first, otherwise Cancel,
+  otherwise `ModalResponse::should_close()` (Escape while topmost or backdrop click) →
+  `dismiss()`. `should_close()` owns Escape/backdrop — never consume them separately
+  and never debounce them. On every closed-to-open transition `Cancel` gets exactly ONE
+  `request_focus()` through the state's `take_cancel_focus_request()` one-shot; a
+  repeated close request while open is idempotent (no stacked modal, no focus rearm).
+  After a dismissal a later close request may reopen it (reusable per opening, not once
+  per process). Both choices stay keyboard-focusable standard buttons (Tab/Enter/Space)
+  with their full-word labels as accessible names.
+- **Native-close protocol:** read
+  `ctx.input(|input| input.viewport().close_requested())` only in the private
+  `tempus_deck_app/exit.rs` child. If `allowed_to_close` is true the request proceeds;
+  otherwise the matrix applies. `ViewportCommand::CancelClose` is sent exactly once per
+  intercepted request; a `CloseDirectly` decision sends neither command. Confirmation
+  or an automatic batch sets `close_after_drain`, and the final
+  `close_after_drain_if_authorized` first sets `allowed_to_close = true`, clears the
+  flag, then sends one `ViewportCommand::Close` so the same interception cannot cancel
+  it. `on_exit` is never called manually and remains the sole checkpoint-clear site
+  (clear before the geometry write); a cancelled Notify request reaches neither write.
+- **Gates:** the modal's Close/Cancel use two INDEPENDENT 300 ms gates (§5); the
+  automatic pause/stop-on-close path marks neither.
+- **Shell order:** close interception runs immediately after the geometry capture and
+  before the display `now_unix()`; the exit modal renders after the crash modal and
+  before the drain (last/topmost); the deferred `close_after_drain_if_authorized` runs
+  after the RUNNING-only 250 ms cadence. One frame's automatic batch is fully drained
+  before the deferred Close; no new repaint site, clock read, thread or per-frame DB
+  access is added.
+- **Test placement:** egui-free store/directive, dialog-state, debounce and drain
+  scenarios live in the four `#[path]` modules listed in §8; native close delivery and
+  dialog visuals/focus stay OPERATOR evidence (OP-T3-1..10 in the 4.5a report) — a
+  passing container gate is never Windows GUI/process proof.

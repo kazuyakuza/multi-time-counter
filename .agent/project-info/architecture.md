@@ -206,8 +206,22 @@ to stderr with a non-zero exit and no window.
     `CRASH_RECOVERY_DIALOG_SPACING`) and the orchestration child
     `tempus_deck_app/recovery.rs` (post-drain scheduling skipped while the prompt is
     open; `on_exit` clears before the geometry save).
-    Planned: dialogs —
-   exit confirm (Wave 4), layout switching (Wave 5).
+    Wave 4 Task 3 implemented the exit-behavior setting and native-close flow:
+    `exit_behavior.rs` (egui-free `ExitBehavior`/`ExitDirective`/`ExitBehaviorStore`,
+    strict canonical codec `close`/`notify`/`pause_all`/`stop_all`, default `Notify`,
+    one boot `get`, missing/malformed → one canonical `notify` upsert, cached reads
+    and a second independent settings connection in the boot chain), the private
+    `app_state/exit_behavior.rs` cached accessor, `exit_confirm_dialog_state.rs` +
+    `exit_confirm_dialog.rs` (real `egui::Modal` id `exit_confirm_close`, exact two
+    Body labels `Timers are still running.` / `Close TempusDeck?`, Close→Cancel
+    wrapping row, one-shot Cancel focus, style token `EXIT_CONFIRM_DIALOG_SPACING`),
+    two independent 300 ms `allow_exit_close`/`allow_exit_cancel` gates in
+    `debounce.rs`, and the private `tempus_deck_app/exit.rs` child (CancelClose only
+    for an intercepted request, post-drain authorized `ViewportCommand::Close`,
+    per-id existing `Apply(Pause)`/`Apply(Stop)` batches in ascending
+    persisted-creation slice order). Settings-tab controls remain Wave 5 — no
+    setting UI was added.
+    Planned: layout switching (Wave 5).
 - `settings/` (planned, Wave 5) — the user's settings choices (segment visibility, layout
   orientation, exit behavior, hourly-rate defaults). Segment-visibility validation already
   lives in `time/`.
@@ -246,7 +260,24 @@ to stderr with a non-zero exit and no window.
    clear) or `Pause all` queues one existing `Apply(Pause)` per click-time RUNNING id;
    Escape/backdrop keep timers running. Task 3's exit-behavior options must preserve this
    same `on_exit` clear for every accepted clean close.
-4. UI reads in-memory `AppState` lists every frame (immediate mode); button clicks
+4. Exit behavior (Wave 4 Task 3): at boot a SECOND independent settings connection
+   feeds `ExitBehaviorStore` (one `get` on `exit.behavior`; a valid row wins, a
+   missing/malformed row selects `Notify` and writes one canonical `notify` row)
+   before the checkpoint connection; `with_state` copies the cached `ExitBehavior`
+   before moving `AppState`. Each native close request evaluates the pure
+   `(behavior, has_running_timers)` matrix: zero RUNNING timers always closes
+   directly; otherwise `close` closes directly, `notify` cancels that request and
+   shows the confirmation modal (Close confirms, Cancel/Escape/backdrop dismiss
+   without a timer change), and `pause_all`/`stop_all` cancel and queue one existing
+   `Apply(Pause)`/`Apply(Stop)` per request-time RUNNING id before the single drain.
+   The deferred `ViewportCommand::Close` is sent only after the drain and both
+   repaint sites; every accepted clean close then reaches the unchanged `on_exit`
+   (checkpoint clear first, then the geometry write), while a cancelled Notify
+   request reaches neither write. Paused/Stopped timers receive no action from the
+   automatic options; stale/failed close-time Applies roll back per timer and the
+   batch continues; there is no runtime DB reread of the setting (the cache wins
+   until a successful `save`/restart).
+5. UI reads in-memory `AppState` lists every frame (immediate mode); button clicks
    queue `TabActions` that the shell drains after rendering (after the open info
    windows and, when open, the History restore modal — Task 4) in a single drain
    returning the R18 `repaint_required` classification (Task 5). The shell then makes
@@ -255,12 +286,12 @@ to stderr with a non-zero exit and no window.
    drained (never for OpenInfo/SaveDetails/dialog-open, rejected/stale/no-op or empty
    drains), then the sole periodic 250 ms request while a timer runs; a frame without
    an accepted change and without RUNNING timers requests nothing, so no busy-loop.
-5. Window geometry: one `settings` `get` at boot (`window.geometry` row through
+6. Window geometry: one `settings` `get` at boot (`window.geometry` row through
    `WindowGeometryStore`, construction is the sole read) drives restore-first launch
    sizing in `main.rs`/the shell; every frame caches the constrained viewport snapshot
    in memory; `on_exit` performs the single `set` write on clean shutdown only — a
    crash never writes, so the last clean-exit record stays the restore source.
-6. History Remove/Restore (20261214 Task 4, IN-MEMORY ONLY): card `Remove` queues
+7. History Remove/Restore (20261214 Task 4, IN-MEMORY ONLY): card `Remove` queues
    `RemoveHistoryTimer`, whose drain moves the visible stopped row into the
    `AppState` session temp vector — zero repository calls, DB rows stay untouched;
    every `reload_from_db()` partitions freshly loaded stopped rows against temp, so a
@@ -290,7 +321,9 @@ to stderr with a non-zero exit and no window.
   exercised by Wave 3 UI.
 - Crash/close recovery (checkpoint + recompute) — storage in Wave 1; checkpoint
   scheduling and the one-shot recovery modal implemented in Wave 4 Task 2; Task 3
-  close behavior remains planned.
+  close behavior (exit-behavior matrix, CancelClose interception and post-drain
+  authorized close) implemented in Wave 4 Task 3, preserving the same `on_exit`
+  clear for every accepted clean close.
 - Settings invariants (segments never both hidden; rate immutability) — segment rule
   implemented in Wave 1; settings UI in Wave 5.
 
@@ -319,7 +352,12 @@ to stderr with a non-zero exit and no window.
 - Debounce rule: `DebounceClock` gates every click — keyed per (timer id, action) plus
   independent global gates (creation, the two Task 4 History Restore prompt/confirm
   gates and the Task 5 Pause-all gate, never sharing a key), 300 ms window; pattern:
-  check `allow` → render enabled/disabled → on click `mark_used` then queue the action.
+   check `allow` → render enabled/disabled → on click `mark_used` then queue the action.
+- Exit behavior rule (Wave 4 Task 3): close interception lives in the private
+  `tempus_deck_app/exit.rs` child; `allowed_to_close` guards the programmatic Close;
+  the setting is read once at boot and persisted only at boot default materialization
+  or an explicit `save` (Wave 5 UI); the sole checkpoint clear remains `on_exit`
+  (every accepted clean close reaches it, a cancelled Notify request does not).
 - History Remove/Restore rule (20261214 Task 4): the temp table is in-memory session
   state ONLY — DB rows are never deleted or updated by Remove/Restore, temp is empty at
   every app open by construction (cleanup-on-app-open policy: no persisted ids, no
