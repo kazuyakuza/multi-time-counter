@@ -2,26 +2,34 @@
 
 ## Current Work Focus
 
-The 20261214 operator feedback batch is **COMPLETE** on `feat/operator-feedback-batch`
-(6/6 tasks `[DONE]` in `20261214-todo-1.md`; version 0.2.0; container gate green —
-`ALL CHECKS PASSED`, exit 0, 262 tests). Per-task summary of what landed:
-Task 1 — window-geometry persistence (SQLite restore + monitor clamp) with the
-horizontal/vertical content-fit sizing formulas and resize guards applied only on
-orientation switch; Task 2 — timer-card restyle (smaller bold name, smaller
-Started/Stopped strings relabeled From/To, human-readable dates, right-side icon
-pause/stop/resume buttons); Task 3 — removed the duplicate inner tab headings and
-ordered History newest-first; Task 4 — History Remove/Restore via a session-only
-in-memory temp table (DB rows untouched) plus a real confirm dialog; Task 5 —
-`Pause all` button and the approved FULL Q1 fix (two post-drain repaint sites:
-one immediate repaint iff an accepted change drained + the unchanged RUNNING-only
-250 ms cadence); Task 6 — between-waves version policy, Wave 5 TODO additions
-(About version section + portable settings file beside the exe), the
-`FUTURE-FEATURES` roadmap file, and `brief.md`/`product.md`/`README.md` updates
-(History no longer strictly read-only). Remaining: operator Windows GUI validation
-of the whole batch (all OP checklists PENDING); Wave 4 is next afterward.
+Wave 4 (persistence integration, close & crash recovery) is IMPLEMENTATION-COMPLETE
+on `feat/wave4-persistence-recovery` (all 4 tasks `[DONE]` in
+`20261209-todo-6-wave4-persistence-recovery.md`; version 0.3.0; container gate
+green — `ALL CHECKS PASSED`, exit 0, 304 tests). Task 1 locked the
+reopen-recompute behavior with 6 restart/recompute integration tests; Task 2
+added the crash checkpoint (immediate-first 5-minute cadence, clean-exit clear,
+one-shot recovery modal); Task 3 added the exit-behavior setting and the
+native-close flow; Task 4 audited the test coverage, filled the single
+boot-decision gap (2 tests in `app_state_checkpoint_boot_tests.rs`), consolidated
+the end-to-end recovery data flow in `architecture.md` and refreshed
+`project-structure.md`/this file. Remaining: operator Windows GUI validation
+(all OP checklists PENDING — container success is never GUI evidence) and the
+Wave 4 step-5 closeout (TODO rename, merge to `main`, push `origin` ONLY).
 
 ## Recent Changes
 
+- Wave 4 Task 4 4.2–4.6 (2026-12-16): tests & docs closeout. The audit confirmed
+  the TODO's test bullets were already satisfied by Task 1 (6 reopen-recompute
+  tests, `app_state_reopen_recompute_tests.rs`) and Task 2 (9 injected-time
+  checkpoint-store tests, `checkpoint_store_tests.rs`, plus dialog/gate tests);
+  the one gap — no `AppState`-level crash-then-reboot boot-decision test
+  (`stale_crash_checkpoint_exists()`, the shell's modal trigger, was untested) —
+  was filled with 2 tests in `app_state_checkpoint_boot_tests.rs`.
+  `architecture.md` gained the consolidated end-to-end recovery data-flow item
+  (Data Flow #8) tying recompute + checkpoint + exit close into one timeline;
+  `project-structure.md` fixed the stale `0.2.0` Cargo.toml line to `0.3.0` and
+  listed the new test module; focus/next-steps refreshed below. Container gate
+  green (`ALL CHECKS PASSED`, exit 0, 304 tests). No push (step 5 pending).
 - Wave 4 Task 2 4.2–4.4 (2026-12-16): crash checkpoint implemented per
   `20261215-wave4-task2-crash-checkpoint` and its normative front-end spec
   (R1–R22/V1–V27, decision D2 = `now - saved_at >= 300`; equality stale, missing
@@ -235,6 +243,7 @@ of the whole batch (all OP checklists PENDING); Wave 4 is next afterward.
 
 ## Immediate Next Steps
 
+1. Close out Wave 4 (step 5 of the Critical Workflow): mark the TODO file DONE (`20261209-todo-6-wave4-persistence-recovery-DONE.md`), commit the wave's plan/artifacts, merge `feat/wave4-persistence-recovery` to `main` and push to `origin` ONLY.
 1. Operator Windows validation of the 20261214 feedback batch (all PENDING;
    container success is never GUI evidence). Run the consolidated pending
    checklists: OP-T1-01..05 (`.kilo/plans/20261214-feedback-task1-frontend-verification.md`

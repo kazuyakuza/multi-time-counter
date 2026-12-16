@@ -1,7 +1,7 @@
 # Architecture
 
-> **Status (Wave 3 complete; Wave 4 Tasks 2–3 crash checkpoint and exit-behavior close
-> flow implemented):** the timer
+> **Status (Wave 4 complete: reopen recompute, crash checkpoint and the exit-behavior
+> close flow implemented and tested):** the timer
 > domain model, time helpers, SQLite persistence
 > core and the `app/` egui shell are implemented and unit-tested — shell, three tabs
 > (Running / History / Settings), timer cards with state-valid debounced actions, live
@@ -306,6 +306,27 @@ to stderr with a non-zero exit and no window.
    reconciliation reload; No/Escape/backdrop cancel and keep temp. The temp vector is
    empty at every app open BY CONSTRUCTION — no persisted removed ids, no shutdown
    cleanup, no schema/SQL change — so a restart re-shows every persisted stopped row.
+8. Recovery data flow end to end (Wave 4 Tasks 1–4). The three mechanisms above
+   compose into one recovery timeline; the persisted timer timestamps are always
+   the sole source of elapsed time and timer state (items 2–4 carry the details):
+   - **Boot (clean or after a crash):** `main.rs::boot_app_state` loads every
+     timer from SQLite, so every non-stopped timer recomputes its elapsed from
+     the persisted timestamps before the window opens (item 2 — close/reopen
+     loses nothing); the same boot chain performs the single checkpoint load
+     (stale iff `now - saved_at >= 300` — item 3) and the single `exit.behavior`
+     read/default write (item 4).
+   - **Previous session crashed:** the stale row arms the one-shot crash modal
+     before the window opens — Restore keeps the reloaded timers exactly as
+     persisted or Pause all queues the existing per-id `Apply(Pause)` (item 3);
+     the elapsed readouts are already correct from timestamps with no restore
+     action needed.
+   - **Clean close:** a close request evaluates the exit matrix (item 4);
+     `pause_all`/`stop_all` reuse the per-id `Apply` drain path (item 1); the
+     deferred `ViewportCommand::Close` is sent after the drain, and every
+     accepted clean close reaches `on_exit`, which clears the checkpoint BEFORE
+     the geometry write (item 3) — no stale row survives a clean exit.
+   - **Kill/crash mid-session:** `on_exit` never runs, the last checkpoint row
+     stays, and the next boot re-enters this flow at the stale-row modal above.
 
 ## Boundary Rules
 
@@ -326,7 +347,9 @@ to stderr with a non-zero exit and no window.
   scheduling and the one-shot recovery modal implemented in Wave 4 Task 2; Task 3
   close behavior (exit-behavior matrix, CancelClose interception and post-drain
   authorized close) implemented in Wave 4 Task 3, preserving the same `on_exit`
-  clear for every accepted clean close.
+  clear for every accepted clean close. Wave 4 Task 4 locked the flow with
+  reopen-recompute, injected-time checkpoint-lifecycle and AppState boot-decision
+  tests.
 - Settings invariants (segments never both hidden; rate immutability) — segment rule
   implemented in Wave 1; settings UI in Wave 5.
 
