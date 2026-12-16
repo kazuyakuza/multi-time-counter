@@ -9,7 +9,7 @@
 
 ## Tasks
 
-### Task 1: Reopen recompute (timers keep counting while app is closed)
+### Task 1: Reopen recompute (timers keep counting while app is closed) [DONE]
 
 - All start/pause/resume/stop timestamps are persisted at the moment of the state
   change (already guaranteed by Wave 1/3 — verify and strengthen with integration
