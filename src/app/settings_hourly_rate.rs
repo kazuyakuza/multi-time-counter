@@ -58,10 +58,9 @@ impl SettingsHourlyRateView<'_> {
 
     fn render_symbol_editor(&mut self, ui: &mut egui::Ui) {
         let label = ui.label("Default money symbol");
-        let mut draft = self.session.symbol_draft().to_string();
-        let editor = egui::TextEdit::singleline(&mut draft).desired_width(ui.available_width());
+        let editor = egui::TextEdit::singleline(self.session.symbol_draft_mut())
+            .desired_width(ui.available_width());
         ui.add(editor).labelled_by(label.id);
-        self.session.set_symbol_draft(draft);
     }
 
     fn render_rate_editor(&mut self, ui: &mut egui::Ui) {
@@ -79,10 +78,7 @@ impl SettingsHourlyRateView<'_> {
 
     fn save_defaults_enabled(&self, cached: &HourlyRateDefaults) -> bool {
         self.debounce.allow_hourly_rate_defaults()
-            && self
-                .session
-                .defaults_candidate()
-                .is_some_and(|candidate| candidate != *cached)
+            && self.session.defaults_are_dirty_and_valid(cached)
     }
 
     fn mark_defaults_change(&mut self) {

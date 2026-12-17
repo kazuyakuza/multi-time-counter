@@ -18,7 +18,7 @@ impl HourlyRateDefaults {
     #[allow(clippy::result_unit_err)]
     pub(crate) fn new(symbol_text: &str, amount: f64) -> Result<Self, ()> {
         let symbol = symbol_text.trim();
-        if !is_valid_symbol(symbol) {
+        if !is_valid_symbol_text(symbol) {
             return Err(());
         }
         let rate = HourlyRate::new(amount).map_err(|_| ())?;
@@ -46,7 +46,8 @@ impl Default for HourlyRateDefaults {
     }
 }
 
-fn is_valid_symbol(symbol: &str) -> bool {
+pub(crate) fn is_valid_symbol_text(text: &str) -> bool {
+    let symbol = text.trim();
     !symbol.is_empty() && !symbol.chars().any(char::is_control)
 }
 

@@ -21,15 +21,19 @@ fn default_settings_are_exact() {
     assert_eq!(settings.hourly_rate_defaults().rate().amount(), 0.0);
 }
 
-fn field_differs(before: &AppSettings, after: &AppSettings, index: usize) -> bool {
-    match index {
-        0 => before.segment_visibility() != after.segment_visibility(),
-        1 => before.layout_orientation() != after.layout_orientation(),
-        2 => before.exit_behavior() != after.exit_behavior(),
-        3 => before.hourly_rate_mode_enabled() != after.hourly_rate_mode_enabled(),
-        4 => before.hourly_rate_defaults() != after.hourly_rate_defaults(),
-        _ => unreachable!("only five fields exist"),
-    }
+fn changed_field_indices(before: &AppSettings, after: &AppSettings) -> Vec<usize> {
+    [
+        before.segment_visibility() != after.segment_visibility(),
+        before.layout_orientation() != after.layout_orientation(),
+        before.exit_behavior() != after.exit_behavior(),
+        before.hourly_rate_mode_enabled() != after.hourly_rate_mode_enabled(),
+        before.hourly_rate_defaults() != after.hourly_rate_defaults(),
+    ]
+    .into_iter()
+    .enumerate()
+    .filter(|(_, differs)| *differs)
+    .map(|(index, _)| index)
+    .collect()
 }
 
 #[test]
@@ -54,9 +58,7 @@ fn settings_update_application_is_granular() {
     for (expected_index, update) in cases {
         let mut candidate = baseline.clone();
         candidate.apply_update(&update);
-        let changed: Vec<usize> = (0..5)
-            .filter(|index| field_differs(&baseline, &candidate, *index))
-            .collect();
+        let changed = changed_field_indices(&baseline, &candidate);
         assert_eq!(changed, vec![expected_index]);
     }
 }

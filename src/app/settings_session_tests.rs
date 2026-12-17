@@ -59,3 +59,50 @@ fn drafts_survive_unrelated_operations() {
     assert_eq!(session.rate_draft(), 3.0);
     assert_eq!(session.defaults_candidate().unwrap().symbol(), "¥");
 }
+
+#[test]
+fn clean_canonical_drafts_are_not_dirty() {
+    let cached = HourlyRateDefaults::default();
+    let session = SettingsSession::new(&cached);
+    assert!(!session.defaults_are_dirty_and_valid(&cached));
+}
+
+#[test]
+fn trim_equivalent_drafts_are_not_dirty() {
+    let cached = HourlyRateDefaults::default();
+    let mut session = SettingsSession::new(&cached);
+    session.set_symbol_draft("  ¤ ".to_string());
+    session.set_rate_draft(0.0);
+    assert!(!session.defaults_are_dirty_and_valid(&cached));
+}
+
+#[test]
+fn changed_symbol_or_rate_are_dirty() {
+    let cached = HourlyRateDefaults::default();
+    let mut session = SettingsSession::new(&cached);
+    session.set_symbol_draft("€".to_string());
+    session.set_rate_draft(0.0);
+    assert!(session.defaults_are_dirty_and_valid(&cached));
+    session.set_symbol_draft("¤".to_string());
+    session.set_rate_draft(7.5);
+    assert!(session.defaults_are_dirty_and_valid(&cached));
+}
+
+#[test]
+fn invalid_drafts_are_not_dirty() {
+    let cached = HourlyRateDefaults::default();
+    let mut session = SettingsSession::new(&cached);
+
+    session.set_symbol_draft("   ".to_string());
+    assert!(!session.defaults_are_dirty_and_valid(&cached));
+
+    session.set_symbol_draft("a\u{7}b".to_string());
+    assert!(!session.defaults_are_dirty_and_valid(&cached));
+
+    session.set_symbol_draft("¤".to_string());
+    session.set_rate_draft(-1.0);
+    assert!(!session.defaults_are_dirty_and_valid(&cached));
+
+    session.set_rate_draft(f64::NAN);
+    assert!(!session.defaults_are_dirty_and_valid(&cached));
+}

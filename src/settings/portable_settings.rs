@@ -68,7 +68,10 @@ pub(crate) fn write_portable_snapshot(
         fs::create_dir_all(parent)?;
     }
     let temp = temp_path_for(path);
-    let result = write_temp_and_rename(&temp, path, settings);
+    let result = (|| -> Result<(), io::Error> {
+        fs::write(&temp, encode_portable_text(settings))?;
+        fs::rename(&temp, path)
+    })();
     if result.is_err() {
         let _ = fs::remove_file(&temp);
     }
@@ -84,15 +87,6 @@ fn temp_path_for(path: &Path) -> PathBuf {
         )),
         None => path.with_extension(TEMP_FILE_EXTENSION),
     }
-}
-
-fn write_temp_and_rename(
-    temp: &Path,
-    target: &Path,
-    settings: &AppSettings,
-) -> Result<(), io::Error> {
-    fs::write(temp, encode_portable_text(settings))?;
-    fs::rename(temp, target)
 }
 
 fn encode_portable_text(settings: &AppSettings) -> String {

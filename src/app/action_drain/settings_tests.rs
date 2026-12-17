@@ -5,9 +5,11 @@
 use rusqlite::Connection;
 
 use crate::app::app_state::test_helpers;
-use crate::domain::{EventKind, InitialOffset, Timer, TimerStartRequest, TimerState, UnixSeconds};
+use crate::domain::{InitialOffset, Timer, TimerStartRequest, UnixSeconds};
 use crate::persistence::SettingsRepository;
-use crate::settings::{AppSettingsStore, ExitBehavior, LayoutOrientation, SettingsUpdate};
+use crate::settings::{
+    AppSettingsStore, ExitBehavior, LayoutOrientation, SettingsError, SettingsUpdate,
+};
 use crate::time::SegmentVisibility;
 
 use super::super::pause_all_test_helpers::{create_running, event_kinds, local_state, running_ids};
@@ -74,19 +76,12 @@ pub(super) fn rated_state(amounts: &[f64]) -> AppState {
     AppState::new(test_helpers::sources(repository)).unwrap()
 }
 
-pub(super) fn rate_snapshot(
-    state: &AppState,
-) -> Vec<(i64, TimerState, Option<f64>, Vec<EventKind>)> {
+pub(super) fn rate_snapshot(state: &AppState) -> Vec<(i64, Timer)> {
     state
         .active_timers_newest_first()
         .iter()
         .chain(state.stopped_timers().iter())
-        .map(|stored| {
-            let timer = stored.timer();
-            let rate = timer.hourly_rate().map(|value| value.amount());
-            let events = timer.events().iter().map(|event| event.kind()).collect();
-            (stored.id(), timer.state(), rate, events)
-        })
+        .map(|stored| (stored.id(), stored.timer().clone()))
         .collect()
 }
 
@@ -162,6 +157,8 @@ fn settings_failure_records_error_and_requires_followup() {
     let timer_id = create_running(&mut state, UnixSeconds::new(1_000));
     let events_before = event_kinds(&state, timer_id);
     let mut session = SettingsSession::new(state.settings().hourly_rate_defaults());
+    session.set_symbol_draft("  € ".to_string());
+    session.set_rate_draft(7.5);
     let mut exit_copy = state.exit_behavior();
     let ids_before = running_ids(&state);
     let mut draft = InitialTimeDraft::default();
@@ -178,10 +175,26 @@ fn settings_failure_records_error_and_requires_followup() {
     assert!(drain.drain(vec![TabAction::UpdateSettings {
         update: SettingsUpdate::HourlyRateMode(true)
     }]));
-    let error = drain.settings_session.error().unwrap();
-    assert!(error.starts_with("database settings write failure:"));
+    let mut expected_connection = Connection::open_in_memory().unwrap();
+    crate::persistence::apply_schema(&mut expected_connection).unwrap();
+    expected_connection
+        .execute_batch("PRAGMA query_only = ON;")
+        .unwrap();
+    let mut expected_repository = SettingsRepository::new(expected_connection).unwrap();
+    let expected_error = SettingsError::DatabaseWrite(
+        expected_repository
+            .set("exit.behavior", "close")
+            .unwrap_err(),
+    )
+    .to_string();
+    assert_eq!(
+        drain.settings_session.error(),
+        Some(expected_error.as_str())
+    );
     assert!(!drain.app_state.settings().hourly_rate_mode_enabled());
     assert_eq!(running_ids(drain.app_state), ids_before);
     assert_eq!(event_kinds(drain.app_state, timer_id), events_before);
+    assert_eq!(drain.settings_session.symbol_draft(), "  € ");
+    assert_eq!(drain.settings_session.rate_draft(), 7.5);
     assert!(!drain.drain(Vec::new()));
 }

@@ -19,7 +19,7 @@ Contents: [Module Map](#module-map-src) · [Data Flow](#data-flow) · [Boundary 
 
 ## Module Map (src/)
 
-Crate `tempusdeck`. `src/lib.rs` exposes `app`, `domain`, `persistence` and `time`.
+Crate `tempusdeck`. `src/lib.rs` exposes `app`, `domain`, `persistence`, `settings` and `time`.
 `src/main.rs` is the binary entry point: it boots the app state (data dir → database
 path → timer connection/repository → settings connection/repository → window-geometry
 store single boot read → app-settings connection/repository (independent second settings
@@ -351,10 +351,12 @@ to stderr with a non-zero exit and no window.
    windows and, when open, the History restore modal — Task 4) in a single drain
    returning the R18 `repaint_required` classification (Task 5). The shell then makes
    exactly two post-drain repaint requests: one immediate `ctx.request_repaint()` iff
-   an accepted Create/Apply, row-moving History Remove or nonempty History Restore
-   drained (never for OpenInfo/SaveDetails/dialog-open, rejected/stale/no-op or empty
-   drains), then the sole periodic 250 ms request while a timer runs; a frame without
-   an accepted change and without RUNNING timers requests nothing, so no busy-loop.
+   an accepted Create/Apply, row-moving History Remove, nonempty History Restore or a
+   drained settings `UpdateSettings` (success OR failure — success changes resolved
+   state, failure changes the inline error) occurred (never for
+   OpenInfo/SaveDetails/dialog-open, rejected/stale/no-op or empty drains), then the
+   sole periodic 250 ms request while a timer runs; a frame without an accepted change
+   and without RUNNING timers requests nothing, so no busy-loop.
 6. Window geometry: one `settings` `get` at boot (`window.geometry` row through
    `WindowGeometryStore`, construction is the sole read) drives restore-first launch
    sizing in `main.rs`/the shell; every frame caches the constrained viewport snapshot
