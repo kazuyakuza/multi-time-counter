@@ -1,24 +1,15 @@
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::settings::settings_codec::{
     encode_snapshot, HOURLY_RATE_DEFAULT_SYMBOL_KEY, LAYOUT_ORIENTATION_KEY,
 };
+use crate::settings::test_helpers::{field_value, unique_settings_directory};
 use crate::settings::{
     AppSettings, AppSettingsParts, ExitBehavior, HourlyRateDefaults, LayoutOrientation,
 };
 use crate::time::SegmentVisibility;
 
 use super::*;
-
-fn unique_settings_directory() -> PathBuf {
-    static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
-    let id = NEXT_ID.fetch_add(1, Ordering::SeqCst);
-    let directory =
-        PathBuf::from("target/settings-tests").join(format!("test-{}-{}", std::process::id(), id));
-    std::fs::create_dir_all(&directory).unwrap();
-    directory
-}
 
 fn custom_settings() -> AppSettings {
     AppSettings::from_parts(AppSettingsParts {
@@ -28,14 +19,6 @@ fn custom_settings() -> AppSettings {
         hourly_rate_mode_enabled: true,
         hourly_rate_defaults: HourlyRateDefaults::new("€", 12.5).unwrap(),
     })
-}
-
-fn field_value<'a>(fields: &'a [(String, String)], key: &str) -> Option<&'a str> {
-    fields
-        .iter()
-        .rev()
-        .find(|(field_key, _)| field_key == key)
-        .map(|(_, value)| value.as_str())
 }
 
 #[test]
@@ -116,7 +99,7 @@ fn parse_value_may_contain_equals_sign() {
 
 #[test]
 fn write_read_round_trip_full_snapshot() {
-    let directory = unique_settings_directory();
+    let directory = unique_settings_directory("test");
     let path = directory.join(PORTABLE_SETTINGS_FILE_NAME);
     let settings = custom_settings();
     write_portable_snapshot(&path, &settings).unwrap();
@@ -129,7 +112,7 @@ fn write_read_round_trip_full_snapshot() {
 
 #[test]
 fn write_replaces_previous_snapshot_completely() {
-    let directory = unique_settings_directory();
+    let directory = unique_settings_directory("test");
     let path = directory.join(PORTABLE_SETTINGS_FILE_NAME);
     write_portable_snapshot(&path, &AppSettings::default()).unwrap();
     let settings = custom_settings();

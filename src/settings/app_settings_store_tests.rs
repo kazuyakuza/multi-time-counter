@@ -1,5 +1,4 @@
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 use rusqlite::Connection;
 
@@ -10,6 +9,7 @@ use crate::settings::settings_codec::{
     HOURLY_RATE_DEFAULT_SYMBOL_KEY, HOURLY_RATE_MODE_KEY, LAYOUT_ORIENTATION_KEY,
     TIME_SEGMENT_VISIBILITY_KEY,
 };
+use crate::settings::test_helpers::{field_value, unique_settings_directory};
 use crate::settings::{
     AppSettings, ExitBehavior, HourlyRateDefaults, LayoutOrientation, SettingsUpdate,
 };
@@ -26,29 +26,12 @@ pub(super) const ALL_KEYS: [&str; 6] = [
     HOURLY_RATE_DEFAULT_RATE_KEY,
 ];
 
-pub(super) fn unique_settings_directory() -> PathBuf {
-    static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
-    let id = NEXT_ID.fetch_add(1, Ordering::SeqCst);
-    let directory =
-        PathBuf::from("target/settings-tests").join(format!("store-{}-{}", std::process::id(), id));
-    std::fs::create_dir_all(&directory).unwrap();
-    directory
-}
-
 pub(super) fn in_memory_settings() -> SettingsRepository {
     SettingsRepository::new(Connection::open_in_memory().unwrap()).unwrap()
 }
 
 pub(super) fn portable_path(directory: &Path) -> PathBuf {
     directory.join(PORTABLE_SETTINGS_FILE_NAME)
-}
-
-pub(super) fn field_value<'a>(fields: &'a [(String, String)], key: &str) -> Option<&'a str> {
-    fields
-        .iter()
-        .rev()
-        .find(|(field_key, _)| field_key == key)
-        .map(|(_, value)| value.as_str())
 }
 
 fn all_updates() -> Vec<SettingsUpdate> {
@@ -63,7 +46,7 @@ fn all_updates() -> Vec<SettingsUpdate> {
 
 #[test]
 fn empty_sources_boot_yields_exact_defaults_and_writes_nothing() {
-    let directory = unique_settings_directory();
+    let directory = unique_settings_directory("store");
     let path = portable_path(&directory);
     let store = AppSettingsStore::boot(in_memory_settings(), path.clone()).unwrap();
     assert_eq!(store.settings(), &AppSettings::default());
@@ -78,7 +61,7 @@ fn empty_sources_boot_yields_exact_defaults_and_writes_nothing() {
 #[test]
 fn every_granular_update_round_trips_and_writes_both_backends() {
     for update in all_updates() {
-        let directory = unique_settings_directory();
+        let directory = unique_settings_directory("store");
         let path = portable_path(&directory);
         let mut store = AppSettingsStore::boot(in_memory_settings(), path.clone()).unwrap();
         store.update(update.clone()).unwrap();
@@ -99,7 +82,7 @@ fn every_granular_update_round_trips_and_writes_both_backends() {
 
 #[test]
 fn cached_read_is_isolated_after_boot() {
-    let directory = unique_settings_directory();
+    let directory = unique_settings_directory("store");
     let store = AppSettingsStore::boot(in_memory_settings(), portable_path(&directory)).unwrap();
     let AppSettingsStore {
         repository,
@@ -121,7 +104,7 @@ fn cached_read_is_isolated_after_boot() {
 
 #[test]
 fn portable_file_wins_per_field_over_db() {
-    let directory = unique_settings_directory();
+    let directory = unique_settings_directory("store");
     let path = portable_path(&directory);
     let mut repository = in_memory_settings();
     repository.set(LAYOUT_ORIENTATION_KEY, "vertical").unwrap();
@@ -136,7 +119,7 @@ fn portable_file_wins_per_field_over_db() {
 
 #[test]
 fn db_supplies_fields_the_file_lacks_and_defaults_fill_the_rest() {
-    let directory = unique_settings_directory();
+    let directory = unique_settings_directory("store");
     let path = portable_path(&directory);
     let mut repository = in_memory_settings();
     repository
@@ -160,7 +143,7 @@ fn db_supplies_fields_the_file_lacks_and_defaults_fill_the_rest() {
 
 #[test]
 fn malformed_file_falls_back_to_db() {
-    let directory = unique_settings_directory();
+    let directory = unique_settings_directory("store");
     let path = portable_path(&directory);
     let mut repository = in_memory_settings();
     repository
@@ -172,5 +155,25 @@ fn malformed_file_falls_back_to_db() {
         store.settings().layout_orientation(),
         LayoutOrientation::Horizontal
     );
+    std::fs::remove_dir_all(&directory).unwrap();
+}
+
+#[test]
+fn invalid_file_values_fall_back_to_db() {
+    let directory = unique_settings_directory("store");
+    let path = portable_path(&directory);
+    let mut repository = in_memory_settings();
+    repository
+        .set(LAYOUT_ORIENTATION_KEY, "horizontal")
+        .unwrap();
+    repository.set(HOURLY_RATE_DEFAULT_SYMBOL_KEY, "€").unwrap();
+    let text = "version=1\nlayout.orientation=sideways\nhourly_rate.default_symbol=a\u{7}b\n";
+    std::fs::write(&path, text).unwrap();
+    let store = AppSettingsStore::boot(repository, path).unwrap();
+    assert_eq!(
+        store.settings().layout_orientation(),
+        LayoutOrientation::Horizontal
+    );
+    assert_eq!(store.settings().hourly_rate_defaults().symbol(), "€");
     std::fs::remove_dir_all(&directory).unwrap();
 }

@@ -5,10 +5,9 @@ use crate::settings::portable_settings::read_portable_fields;
 use crate::settings::settings_codec::EXIT_BEHAVIOR_KEY;
 use crate::settings::{ExitBehavior, SettingsError, SettingsUpdate};
 
-use super::tests::{
-    field_value, in_memory_settings, portable_path, unique_settings_directory, ALL_KEYS,
-};
+use super::tests::{in_memory_settings, portable_path, ALL_KEYS};
 use super::*;
+use crate::settings::test_helpers::{field_value, unique_settings_directory};
 
 fn read_only_settings() -> SettingsRepository {
     let mut connection = Connection::open_in_memory().unwrap();
@@ -26,7 +25,7 @@ fn settings_without_table() -> SettingsRepository {
 
 #[test]
 fn db_read_failure_at_boot_is_fatal() {
-    let directory = unique_settings_directory();
+    let directory = unique_settings_directory("store");
     let result = AppSettingsStore::boot(settings_without_table(), portable_path(&directory));
     assert!(matches!(result, Err(SettingsError::DatabaseRead(_))));
     std::fs::remove_dir_all(&directory).unwrap();
@@ -34,7 +33,7 @@ fn db_read_failure_at_boot_is_fatal() {
 
 #[test]
 fn portable_write_failure_preserves_cache() {
-    let directory = unique_settings_directory();
+    let directory = unique_settings_directory("store");
     let blocked = directory.join("blocked");
     std::fs::create_dir_all(&blocked).unwrap();
     let mut store = AppSettingsStore::boot(in_memory_settings(), blocked).unwrap();
@@ -51,7 +50,7 @@ fn portable_write_failure_preserves_cache() {
 
 #[test]
 fn db_write_failure_preserves_cache_but_file_is_newer() {
-    let directory = unique_settings_directory();
+    let directory = unique_settings_directory("store");
     let path = portable_path(&directory);
     let mut store = AppSettingsStore::boot(read_only_settings(), path.clone()).unwrap();
     let before = store.settings().clone();
@@ -67,7 +66,7 @@ fn db_write_failure_preserves_cache_but_file_is_newer() {
 
 #[test]
 fn second_success_after_failure_rewrites_both_backends() {
-    let directory = unique_settings_directory();
+    let directory = unique_settings_directory("store");
     let path = portable_path(&directory);
     let mut failed = AppSettingsStore::boot(read_only_settings(), path.clone()).unwrap();
     assert!(failed
@@ -88,7 +87,7 @@ fn second_success_after_failure_rewrites_both_backends() {
 
 #[test]
 fn duplicate_keys_and_unknown_keys_survive_boot() {
-    let directory = unique_settings_directory();
+    let directory = unique_settings_directory("store");
     let path = portable_path(&directory);
     std::fs::write(
         &path,

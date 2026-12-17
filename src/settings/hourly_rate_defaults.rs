@@ -3,7 +3,7 @@
 
 use crate::domain::HourlyRate;
 
-pub(crate) const DEFAULT_MONEY_SYMBOL: &str = "¤";
+const DEFAULT_MONEY_SYMBOL: &str = "¤";
 const DEFAULT_RATE_AMOUNT: f64 = 0.0;
 
 #[derive(Clone, Debug, PartialEq)]

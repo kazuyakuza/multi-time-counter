@@ -50,7 +50,8 @@ impl SettingsHourlyRateView<'_> {
         let cached = self.settings.hourly_rate_defaults();
         let enabled = self.save_defaults_enabled(cached);
         let response = ui.add_enabled(enabled, egui::Button::new("Save hourly rate defaults"));
-        if response.clicked() && enabled {
+        let saves_defaults = response.clicked() && enabled;
+        if saves_defaults {
             self.mark_defaults_change();
         }
     }
@@ -78,7 +79,6 @@ impl SettingsHourlyRateView<'_> {
 
     fn save_defaults_enabled(&self, cached: &HourlyRateDefaults) -> bool {
         self.debounce.allow_hourly_rate_defaults()
-            && self.session.defaults_are_valid()
             && self
                 .session
                 .defaults_candidate()

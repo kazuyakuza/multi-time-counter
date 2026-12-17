@@ -141,8 +141,8 @@ fn merge_values(
     db_values: DatabaseSettingsValues,
 ) -> HashMap<String, String> {
     let mut values: HashMap<String, String> = db_values.into_pairs().into_iter().collect();
-    for (key, value) in file_fields {
-        values.insert(key.clone(), value.clone());
+    for (key, value) in settings_codec::validated_file_fields(file_fields) {
+        values.insert(key, value);
     }
     values
 }

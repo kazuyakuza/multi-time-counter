@@ -178,7 +178,8 @@ fn settings_failure_records_error_and_requires_followup() {
     assert!(drain.drain(vec![TabAction::UpdateSettings {
         update: SettingsUpdate::HourlyRateMode(true)
     }]));
-    assert!(drain.settings_session.error().is_some());
+    let error = drain.settings_session.error().unwrap();
+    assert!(error.starts_with("database settings write failure:"));
     assert!(!drain.app_state.settings().hourly_rate_mode_enabled());
     assert_eq!(running_ids(drain.app_state), ids_before);
     assert_eq!(event_kinds(drain.app_state, timer_id), events_before);

@@ -39,10 +39,6 @@ impl SettingsSession {
         HourlyRateDefaults::new(&self.symbol_draft, self.rate_draft).ok()
     }
 
-    pub(crate) fn defaults_are_valid(&self) -> bool {
-        self.defaults_candidate().is_some()
-    }
-
     pub(crate) fn error(&self) -> Option<&str> {
         self.save_error.as_deref()
     }

@@ -11,7 +11,7 @@ pub enum LayoutOrientation {
 
 impl LayoutOrientation {
     /// Strict canonical parser: no case folding and no value trimming.
-    pub fn parse(text: &str) -> Option<Self> {
+    pub(crate) fn parse(text: &str) -> Option<Self> {
         match text {
             "vertical" => Some(Self::Vertical),
             "horizontal" => Some(Self::Horizontal),
@@ -19,7 +19,7 @@ impl LayoutOrientation {
         }
     }
 
-    pub fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::Vertical => "vertical",
             Self::Horizontal => "horizontal",

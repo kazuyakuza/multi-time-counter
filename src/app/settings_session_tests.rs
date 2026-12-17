@@ -15,14 +15,14 @@ fn dirty_candidate_matches_cached_defaults() {
     let cached = HourlyRateDefaults::default();
     let session = SettingsSession::new(&cached);
     assert_eq!(session.defaults_candidate(), Some(cached));
-    assert!(session.defaults_are_valid());
+    assert!(session.defaults_candidate().is_some());
 }
 
 #[test]
 fn invalid_drafts_are_not_a_candidate() {
     let mut session = SettingsSession::new(&HourlyRateDefaults::default());
     session.set_symbol_draft("   ".to_string());
-    assert!(!session.defaults_are_valid());
+    assert!(session.defaults_candidate().is_none());
     assert_eq!(session.defaults_candidate(), None);
 }
 

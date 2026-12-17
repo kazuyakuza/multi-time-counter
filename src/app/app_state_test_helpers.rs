@@ -2,30 +2,18 @@
 //! `#[path]` from `app_state.rs`.
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 use rusqlite::Connection;
 
 use crate::app::CheckpointStore;
 use crate::persistence::SettingsRepository;
-use crate::settings::AppSettingsStore;
+use crate::settings::{AppSettingsStore, PORTABLE_SETTINGS_FILE_NAME};
 
 use super::*;
 
-fn unique_settings_directory() -> PathBuf {
-    static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
-    let id = NEXT_ID.fetch_add(1, Ordering::SeqCst);
-    let directory = PathBuf::from("target/settings-tests").join(format!(
-        "fixture-{}-{}",
-        std::process::id(),
-        id
-    ));
-    std::fs::create_dir_all(&directory).unwrap();
-    directory
-}
-
 pub(crate) fn fixture_portable_path() -> PathBuf {
-    unique_settings_directory().join("tempusdeck-settings.txt")
+    crate::settings::test_helpers::unique_settings_directory("fixture")
+        .join(PORTABLE_SETTINGS_FILE_NAME)
 }
 
 pub(crate) fn zero_segments() -> OffsetSegments {

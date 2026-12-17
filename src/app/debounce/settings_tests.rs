@@ -41,7 +41,7 @@ fn setting_allows() -> [&'static dyn Fn(&DebounceClock) -> bool; 5] {
     ]
 }
 
-fn existing_marks() -> [&'static dyn Fn(&mut DebounceClock); 10] {
+fn existing_marks() -> [&'static dyn Fn(&mut DebounceClock); 12] {
     [
         &|clock| clock.mark_used(1, DebounceAction::Transition(TimerAction::Pause)),
         &|clock| clock.mark_used(1, DebounceAction::OpenInfo),
@@ -52,7 +52,9 @@ fn existing_marks() -> [&'static dyn Fn(&mut DebounceClock); 10] {
         &|clock| clock.mark_history_restore_used(),
         &|clock| clock.mark_pause_all_used(),
         &|clock| clock.mark_crash_restore_used(),
+        &|clock| clock.mark_crash_pause_all_used(),
         &|clock| clock.mark_exit_close_used(),
+        &|clock| clock.mark_exit_cancel_used(),
     ]
 }
 

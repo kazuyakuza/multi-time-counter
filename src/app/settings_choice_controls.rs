@@ -133,3 +133,7 @@ impl SettingsChoiceControls<'_> {
         });
     }
 }
+
+#[cfg(test)]
+#[path = "settings_choice_controls_tests.rs"]
+mod tests;

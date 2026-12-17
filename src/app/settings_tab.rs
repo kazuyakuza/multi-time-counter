@@ -34,37 +34,28 @@ impl SettingsTabView<'_> {
         });
     }
 
-    fn render_time_display_section(&mut self, ui: &mut egui::Ui) {
-        section_label(ui, "Time display");
-        let mut controls = SettingsChoiceControls {
+    fn choice_controls(&mut self) -> SettingsChoiceControls<'_> {
+        SettingsChoiceControls {
             settings: self.app_state.settings(),
             session: &mut *self.session,
             debounce: &mut *self.debounce,
             actions: &mut *self.actions,
-        };
-        controls.render_time_display(ui);
+        }
+    }
+
+    fn render_time_display_section(&mut self, ui: &mut egui::Ui) {
+        section_label(ui, "Time display");
+        self.choice_controls().render_time_display(ui);
     }
 
     fn render_layout_section(&mut self, ui: &mut egui::Ui) {
         section_label(ui, "Layout");
-        let mut controls = SettingsChoiceControls {
-            settings: self.app_state.settings(),
-            session: &mut *self.session,
-            debounce: &mut *self.debounce,
-            actions: &mut *self.actions,
-        };
-        controls.render_layout(ui);
+        self.choice_controls().render_layout(ui);
     }
 
     fn render_exit_behavior_section(&mut self, ui: &mut egui::Ui) {
         section_label(ui, "Exit behavior");
-        let mut controls = SettingsChoiceControls {
-            settings: self.app_state.settings(),
-            session: &mut *self.session,
-            debounce: &mut *self.debounce,
-            actions: &mut *self.actions,
-        };
-        controls.render_exit_behavior(ui);
+        self.choice_controls().render_exit_behavior(ui);
     }
 
     fn render_hourly_rate_section(&mut self, ui: &mut egui::Ui) {

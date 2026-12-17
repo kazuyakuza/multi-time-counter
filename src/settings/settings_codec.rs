@@ -1,8 +1,10 @@
 //! Strict scalar codecs and the six logical keys shared by both persistence
 //! backends. Enumerated text is never case-folded or trimmed.
 
+use std::collections::HashMap;
+
 use crate::domain::HourlyRate;
-use crate::settings::{AppSettings, HourlyRateDefaults};
+use crate::settings::{AppSettings, ExitBehavior, HourlyRateDefaults, LayoutOrientation};
 use crate::time::SegmentVisibility;
 
 pub(crate) const TIME_SEGMENT_VISIBILITY_KEY: &str = "time.segment_visibility";
@@ -39,11 +41,7 @@ pub(crate) fn decode_segment_visibility(text: &str) -> Option<SegmentVisibility>
 }
 
 pub(crate) fn encode_rate_mode(enabled: bool) -> String {
-    if enabled {
-        "true".to_string()
-    } else {
-        "false".to_string()
-    }
+    enabled.to_string()
 }
 
 pub(crate) fn decode_rate_mode(text: &str) -> Option<bool> {
@@ -103,6 +101,32 @@ pub(crate) fn encode_snapshot(settings: &AppSettings) -> [(String, String); 6] {
             encode_rate_amount(defaults.rate()),
         ),
     ]
+}
+
+/// Keeps the last occurrence of each parsed portable key whose value strictly
+/// decodes for that key (D1 last-duplicate-wins + D3 per-field DB fallback).
+pub(crate) fn validated_file_fields(fields: &[(String, String)]) -> Vec<(String, String)> {
+    let mut last_by_key: HashMap<&str, &str> = HashMap::new();
+    for (key, value) in fields {
+        last_by_key.insert(key.as_str(), value.as_str());
+    }
+    last_by_key
+        .into_iter()
+        .filter(|(key, value)| value_decodes(key, value))
+        .map(|(key, value)| (key.to_string(), value.to_string()))
+        .collect()
+}
+
+fn value_decodes(key: &str, value: &str) -> bool {
+    match key {
+        TIME_SEGMENT_VISIBILITY_KEY => decode_segment_visibility(value).is_some(),
+        LAYOUT_ORIENTATION_KEY => LayoutOrientation::parse(value).is_some(),
+        EXIT_BEHAVIOR_KEY => ExitBehavior::parse(value).is_some(),
+        HOURLY_RATE_MODE_KEY => decode_rate_mode(value).is_some(),
+        HOURLY_RATE_DEFAULT_SYMBOL_KEY => decode_symbol(value).is_some(),
+        HOURLY_RATE_DEFAULT_RATE_KEY => decode_rate_amount(value).is_some(),
+        _ => false,
+    }
 }
 
 #[cfg(test)]

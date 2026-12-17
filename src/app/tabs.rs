@@ -1,7 +1,7 @@
 //! Tab dispatch: top-level selector row (Running | History | Settings) and the
 //! three tab contents — Running lists running+paused timers as cards, History
 //! lists stopped cards with session-only Remove and a conditional Restore row,
-//! Settings is a Wave 5 placeholder. The Running tab hosts the initial-time input
+//! Settings renders the Settings tab (`SettingsTabView`). The Running tab hosts the initial-time input
 //! row above the `New timer` + `Pause all` action row (Task 5). Layout switching
 //! reuses this content in Wave 5.
 
