@@ -3,7 +3,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use rusqlite::Connection;
 
-use crate::domain::SegmentVisibility;
 use crate::persistence::SettingsRepository;
 use crate::settings::portable_settings::{read_portable_fields, PORTABLE_SETTINGS_FILE_NAME};
 use crate::settings::settings_codec::{
@@ -14,6 +13,7 @@ use crate::settings::settings_codec::{
 use crate::settings::{
     AppSettings, ExitBehavior, HourlyRateDefaults, LayoutOrientation, SettingsUpdate,
 };
+use crate::time::SegmentVisibility;
 
 use super::*;
 

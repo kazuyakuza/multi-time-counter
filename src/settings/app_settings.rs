@@ -2,10 +2,10 @@
 //! Granular `SettingsUpdate` application changes exactly one field; no
 //! persistence or UI lives here.
 
-use crate::domain::SegmentVisibility;
 use crate::settings::{ExitBehavior, HourlyRateDefaults, LayoutOrientation};
+use crate::time::SegmentVisibility;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct AppSettings {
     segment_visibility: SegmentVisibility,
     layout_orientation: LayoutOrientation,

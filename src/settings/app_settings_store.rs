@@ -60,7 +60,7 @@ impl AppSettingsStore {
         portable_path: PathBuf,
     ) -> Result<Self, SettingsError> {
         let file_fields = read_portable_fields(&portable_path);
-        let db_values = read_db_values(&repository)?;
+        let db_values = read_db_values(&repository).map_err(SettingsError::DatabaseRead)?;
         let parts = resolve_parts(&file_fields, db_values);
         Ok(Self {
             repository,

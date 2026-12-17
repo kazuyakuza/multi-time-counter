@@ -121,11 +121,12 @@ fn settings_gates_are_independent_of_all_preexisting_gates() {
 
 #[test]
 fn settings_marks_never_close_per_timer_transition_gates() {
-    let (mut clock, _) = fake_clock();
+    let (mut clock, clock_time) = fake_clock();
     for mark in setting_marks() {
         mark(&mut clock);
     }
     assert!(clock.allow(42, DebounceAction::Transition(TimerAction::Pause)));
+    advance(&clock_time, 300);
     clock.mark_used(42, DebounceAction::Transition(TimerAction::Pause));
     for allow in setting_allows() {
         assert!(allow(&clock));

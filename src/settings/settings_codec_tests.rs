@@ -1,5 +1,5 @@
-use crate::domain::SegmentVisibility;
 use crate::settings::settings_codec::*;
+use crate::time::SegmentVisibility;
 use crate::time::TimeError;
 
 #[test]

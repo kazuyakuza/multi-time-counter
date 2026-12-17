@@ -7,8 +7,8 @@ use eframe::egui;
 use super::debounce::DebounceClock;
 use super::settings_session::SettingsSession;
 use super::tabs::TabAction;
-use crate::domain::SegmentVisibility;
 use crate::settings::{AppSettings, ExitBehavior, LayoutOrientation, SettingsUpdate};
+use crate::time::SegmentVisibility;
 
 pub struct SettingsChoiceControls<'a> {
     pub settings: &'a AppSettings,

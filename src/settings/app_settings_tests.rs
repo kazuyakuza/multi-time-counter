@@ -1,5 +1,5 @@
-use crate::domain::SegmentVisibility;
 use crate::settings::{ExitBehavior, HourlyRateDefaults, LayoutOrientation};
+use crate::time::SegmentVisibility;
 
 use super::*;
 

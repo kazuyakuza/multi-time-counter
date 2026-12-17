@@ -1,13 +1,14 @@
 //! Hourly-defaults draft reconciliation and rated-timer preservation tests
 //! (second `#[path]` child of `action_drain/settings.rs`, split for file cap).
 
-use crate::domain::{TimerAction, TimerTransition, UnixSeconds};
+use crate::domain::{TimerAction, UnixSeconds};
+use crate::persistence::TimerTransition;
 use crate::settings::{ExitBehavior, SettingsUpdate};
 use crate::time::SegmentVisibility;
 
 use super::super::pause_all_test_helpers::local_state;
 use super::super::*;
-use super::tests::{rate_snapshot, rated_state};
+use super::settings_tests::{rate_snapshot, rated_state};
 use super::*;
 
 #[test]

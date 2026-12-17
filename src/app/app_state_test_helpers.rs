@@ -24,11 +24,11 @@ fn unique_settings_directory() -> PathBuf {
     directory
 }
 
-pub(super) fn fixture_portable_path() -> PathBuf {
+pub(crate) fn fixture_portable_path() -> PathBuf {
     unique_settings_directory().join("tempusdeck-settings.txt")
 }
 
-pub(super) fn zero_segments() -> OffsetSegments {
+pub(crate) fn zero_segments() -> OffsetSegments {
     OffsetSegments {
         hours: 0,
         minutes: 0,

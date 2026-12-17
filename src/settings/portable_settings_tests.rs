@@ -1,13 +1,13 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use crate::domain::SegmentVisibility;
 use crate::settings::settings_codec::{
     encode_snapshot, HOURLY_RATE_DEFAULT_SYMBOL_KEY, LAYOUT_ORIENTATION_KEY,
 };
 use crate::settings::{
     AppSettings, AppSettingsParts, ExitBehavior, HourlyRateDefaults, LayoutOrientation,
 };
+use crate::time::SegmentVisibility;
 
 use super::*;
 

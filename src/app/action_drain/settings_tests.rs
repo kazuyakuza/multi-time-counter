@@ -68,7 +68,7 @@ pub(super) fn rated_state(amounts: &[f64]) -> AppState {
             hourly_rate: Some(*amount),
             initial_offset: InitialOffset::from_segments(test_helpers::zero_segments()).unwrap(),
         };
-        let timer = Timer::start(request, UnixSeconds::new(1_000 + index as u64)).unwrap();
+        let timer = Timer::start(request, UnixSeconds::new(1_000 + index as i64)).unwrap();
         repository.save(&timer).unwrap();
     }
     AppState::new(test_helpers::sources(repository)).unwrap()
