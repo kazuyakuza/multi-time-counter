@@ -5,12 +5,14 @@ use std::fmt::{Display, Formatter};
 use iana_time_zone::GetTimezoneError;
 
 use crate::persistence::StorageError;
+use crate::settings::SettingsError;
 
 #[derive(Debug)]
 pub enum BootError {
     DataDir(std::io::Error),
     Storage(StorageError),
     Timezone(GetTimezoneError),
+    Settings(SettingsError),
 }
 
 impl Display for BootError {
@@ -19,6 +21,7 @@ impl Display for BootError {
             BootError::DataDir(error) => write!(formatter, "data dir failure: {error}"),
             BootError::Storage(error) => write!(formatter, "storage failure: {error}"),
             BootError::Timezone(error) => write!(formatter, "timezone failure: {error}"),
+            BootError::Settings(error) => write!(formatter, "settings failure: {error}"),
         }
     }
 }
@@ -29,6 +32,7 @@ impl std::error::Error for BootError {
             BootError::DataDir(error) => Some(error),
             BootError::Storage(error) => Some(error),
             BootError::Timezone(error) => Some(error),
+            BootError::Settings(error) => Some(error),
         }
     }
 }
@@ -42,5 +46,11 @@ impl From<StorageError> for BootError {
 impl From<GetTimezoneError> for BootError {
     fn from(error: GetTimezoneError) -> Self {
         BootError::Timezone(error)
+    }
+}
+
+impl From<SettingsError> for BootError {
+    fn from(error: SettingsError) -> Self {
+        BootError::Settings(error)
     }
 }

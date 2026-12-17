@@ -13,7 +13,11 @@
 //! renderer (`history_restore_dialog_state`, `history_restore_dialog`), the
 //! egui-free crash-checkpoint store (`checkpoint_store`), the one-shot
 //! crash-recovery dialog state and renderer (`crash_recovery_dialog_state`,
-//! `crash_recovery_dialog`) and the clock and data-dir helpers.
+//! `crash_recovery_dialog`), the settings tab renderers (`settings_tab`,
+//! `settings_choice_controls`, `settings_hourly_rate`), the shell-owned
+//! `settings_session` drafts, the extracted `tab_action` and the private
+//! `debounce/settings` + `action_drain/settings` children, and the clock and
+//! data-dir helpers.
 //! Module map: `.agent/project-info/architecture.md`. Product scope:
 //! `.agent/project-info/brief.md`.
 
@@ -38,7 +42,12 @@ mod info_window_state;
 mod initial_time_draft;
 mod initial_time_input;
 mod pause_all_button;
+mod settings_choice_controls;
+mod settings_hourly_rate;
+mod settings_session;
+mod settings_tab;
 mod style;
+mod tab_action;
 mod tabs;
 mod tempus_deck_app;
 mod timer_card;
@@ -51,7 +60,6 @@ pub use boot_error::BootError;
 pub use checkpoint_store::CheckpointStore;
 pub use clock::now_unix;
 pub use data_dir::{boot_data_dir, DATABASE_FILE_NAME};
-pub use exit_behavior::ExitBehaviorStore;
 pub use tempus_deck_app::TempusDeckApp;
 pub use window_geometry::{WindowGeometry, WindowGeometryStore};
 pub use window_sizing::{launch_size, LaunchInput, TimerCounts};

@@ -68,6 +68,9 @@ pub const WINDOW_HORIZONTAL_CHROME: f32 = 40.0;
 pub const CARD_HEIGHT_ESTIMATE: f32 = 208.0;
 /// Selector, heading/action, panel and padding vertical allowance.
 pub const WINDOW_FIXED_HEIGHT: f32 = 144.0;
+/// Vertical gap between the Settings tab's fixed sections (error and About
+/// blocks included). Pinned by R7 of the 20261217 Task 1 frontend spec.
+pub const SETTINGS_SECTION_SPACING: f32 = 12.0;
 /// Vertical gap between the initial-time input row and the `New timer` button.
 pub const INITIAL_TIME_ACTION_SPACING: f32 = 8.0;
 /// Conservative single-row allowance for the initial-time input row in the

@@ -27,13 +27,12 @@ pub enum SettingsError {
 
 impl Display for SettingsError {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            SettingsError::PortableWrite(error) => {
-                write!(formatter, "portable settings write failure: {error}")
-            }
-            SettingsError::DatabaseRead(error) => write!(formatter, "database settings read failure: {error}"),
-            SettingsError::DatabaseWrite(error) => write!(formatter, "database settings write failure: {error}"),
-        }
+        let (label, error): (&str, &dyn Display) = match self {
+            SettingsError::PortableWrite(error) => ("portable settings write failure", error),
+            SettingsError::DatabaseRead(error) => ("database settings read failure", error),
+            SettingsError::DatabaseWrite(error) => ("database settings write failure", error),
+        };
+        write!(formatter, "{label}: {error}")
     }
 }
 
@@ -171,7 +170,7 @@ fn resolve_parts(
             .get(HOURLY_RATE_MODE_KEY)
             .and_then(|text| settings_codec::decode_rate_mode(text))
             .unwrap_or_else(|| defaults.hourly_rate_mode_enabled()),
-        hourly_rate_defaults: resolve_defaults(&values, defaults.hourly_rate_defaults()),
+        hourly_rate_defaults: resolve_defaults(&values, defaults.hourly_rate_defaults().clone()),
     }
 }
 

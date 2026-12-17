@@ -5,10 +5,10 @@ use crate::settings::portable_settings::read_portable_fields;
 use crate::settings::settings_codec::EXIT_BEHAVIOR_KEY;
 use crate::settings::{ExitBehavior, SettingsError, SettingsUpdate};
 
-use super::*;
 use super::tests::{
     field_value, in_memory_settings, portable_path, unique_settings_directory, ALL_KEYS,
 };
+use super::*;
 
 fn read_only_settings() -> SettingsRepository {
     let mut connection = Connection::open_in_memory().unwrap();

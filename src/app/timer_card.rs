@@ -24,6 +24,7 @@ const ELAPSED_ERROR_TEXT: &str = "--:--:--";
 pub struct TimerCard<'a> {
     pub stored_timer: &'a StoredTimer,
     pub now: UnixSeconds,
+    pub segment_visibility: SegmentVisibility,
     pub debounce: &'a mut DebounceClock,
     pub actions: &'a mut Vec<TabAction>,
 }
@@ -88,7 +89,7 @@ impl TimerCard<'_> {
 
     fn elapsed_text(&self) -> String {
         match elapsed_seconds(self.stored_timer.timer(), self.now) {
-            Ok(seconds) => format_hhmmss(seconds, SegmentVisibility::all_visible()),
+            Ok(seconds) => format_hhmmss(seconds, self.segment_visibility),
             Err(_) => ELAPSED_ERROR_TEXT.to_string(),
         }
     }

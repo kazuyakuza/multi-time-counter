@@ -6,11 +6,17 @@ use super::*;
 #[test]
 fn default_settings_are_exact() {
     let settings = AppSettings::default();
-    assert_eq!(settings.segment_visibility(), SegmentVisibility::all_visible());
+    assert_eq!(
+        settings.segment_visibility(),
+        SegmentVisibility::all_visible()
+    );
     assert_eq!(settings.layout_orientation(), LayoutOrientation::Vertical);
     assert_eq!(settings.exit_behavior(), ExitBehavior::Notify);
     assert!(!settings.hourly_rate_mode_enabled());
-    assert_eq!(settings.hourly_rate_defaults(), &HourlyRateDefaults::default());
+    assert_eq!(
+        settings.hourly_rate_defaults(),
+        &HourlyRateDefaults::default()
+    );
     assert_eq!(settings.hourly_rate_defaults().symbol(), "¤");
     assert_eq!(settings.hourly_rate_defaults().rate().amount(), 0.0);
 }
@@ -30,11 +36,20 @@ fn field_differs(before: &AppSettings, after: &AppSettings, index: usize) -> boo
 fn settings_update_application_is_granular() {
     let baseline = AppSettings::default();
     let cases = [
-        (0, SettingsUpdate::SegmentVisibility(SegmentVisibility::new(true, false).unwrap())),
-        (1, SettingsUpdate::LayoutOrientation(LayoutOrientation::Horizontal)),
+        (
+            0,
+            SettingsUpdate::SegmentVisibility(SegmentVisibility::new(true, false).unwrap()),
+        ),
+        (
+            1,
+            SettingsUpdate::LayoutOrientation(LayoutOrientation::Horizontal),
+        ),
         (2, SettingsUpdate::ExitBehavior(ExitBehavior::StopAll)),
         (3, SettingsUpdate::HourlyRateMode(true)),
-        (4, SettingsUpdate::HourlyRateDefaults(HourlyRateDefaults::new("€", 5.0).unwrap())),
+        (
+            4,
+            SettingsUpdate::HourlyRateDefaults(HourlyRateDefaults::new("€", 5.0).unwrap()),
+        ),
     ];
     for (expected_index, update) in cases {
         let mut candidate = baseline.clone();

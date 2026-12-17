@@ -17,11 +17,15 @@ fn remove_action_closes_removed_info_window_only() {
     windows.open(state.stored_timer_by_id(kept_id).unwrap());
     assert!(windows.is_open(removed_id));
     assert!(windows.is_open(kept_id));
+    let mut settings_session = SettingsSession::new(state.settings().hourly_rate_defaults());
+    let mut exit_behavior_copy = state.exit_behavior();
     let mut drain = ActionDrain {
         app_state: &mut state,
         initial_time_draft: &mut draft,
         info_windows: &mut windows,
         history_restore_dialog: &mut dialog,
+        settings_session: &mut settings_session,
+        exit_behavior: &mut exit_behavior_copy,
     };
     drain.drain(vec![TabAction::RemoveHistoryTimer {
         timer_id: removed_id,
@@ -46,11 +50,15 @@ fn dialog_confirm_restores_and_closes() {
     let mut draft = InitialTimeDraft::default();
     let mut windows = InfoWindows::default();
     let mut dialog = HistoryRestoreDialogState::default();
+    let mut settings_session = SettingsSession::new(state.settings().hourly_rate_defaults());
+    let mut exit_behavior_copy = state.exit_behavior();
     let mut drain = ActionDrain {
         app_state: &mut state,
         initial_time_draft: &mut draft,
         info_windows: &mut windows,
         history_restore_dialog: &mut dialog,
+        settings_session: &mut settings_session,
+        exit_behavior: &mut exit_behavior_copy,
     };
     drain.drain(vec![
         TabAction::RemoveHistoryTimer {
@@ -77,11 +85,15 @@ fn dialog_cancel_keeps_temp_and_reopen_count() {
     let mut draft = InitialTimeDraft::default();
     let mut windows = InfoWindows::default();
     let mut dialog = HistoryRestoreDialogState::default();
+    let mut settings_session = SettingsSession::new(state.settings().hourly_rate_defaults());
+    let mut exit_behavior_copy = state.exit_behavior();
     let mut drain = ActionDrain {
         app_state: &mut state,
         initial_time_draft: &mut draft,
         info_windows: &mut windows,
         history_restore_dialog: &mut dialog,
+        settings_session: &mut settings_session,
+        exit_behavior: &mut exit_behavior_copy,
     };
     drain.drain(vec![
         TabAction::RemoveHistoryTimer {
@@ -108,11 +120,15 @@ fn open_dialog_with_empty_temp_is_noop() {
     let mut draft = InitialTimeDraft::default();
     let mut windows = InfoWindows::default();
     let mut dialog = HistoryRestoreDialogState::default();
+    let mut settings_session = SettingsSession::new(state.settings().hourly_rate_defaults());
+    let mut exit_behavior_copy = state.exit_behavior();
     let mut drain = ActionDrain {
         app_state: &mut state,
         initial_time_draft: &mut draft,
         info_windows: &mut windows,
         history_restore_dialog: &mut dialog,
+        settings_session: &mut settings_session,
+        exit_behavior: &mut exit_behavior_copy,
     };
     drain.drain(vec![TabAction::OpenHistoryRestoreDialog]);
     assert!(!drain.history_restore_dialog.is_open());

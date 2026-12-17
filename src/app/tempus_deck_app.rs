@@ -27,6 +27,7 @@ use super::history_restore_dialog_state::HistoryRestoreDialogState;
 use super::info_window::InfoWindowView;
 use super::info_window_state::InfoWindows;
 use super::initial_time_draft::InitialTimeDraft;
+use super::settings_session::SettingsSession;
 use super::style;
 use super::tabs::{Tab, TabAction, TabView};
 use super::window_geometry::WindowGeometry;
@@ -48,6 +49,7 @@ pub struct TempusDeckApp {
     history_restore_dialog: HistoryRestoreDialogState,
     crash_recovery_dialog: CrashRecoveryDialogState,
     exit_behavior: ExitBehavior,
+    settings_session: SettingsSession,
     exit_confirm_dialog: ExitConfirmDialogState,
     allowed_to_close: bool,
     close_after_drain: bool,
@@ -58,6 +60,7 @@ impl TempusDeckApp {
         style::apply(&creation_context.egui_ctx);
         let stale_checkpoint_exists = app_state.stale_crash_checkpoint_exists();
         let exit_behavior = app_state.exit_behavior();
+        let settings_session = SettingsSession::new(app_state.settings().hourly_rate_defaults());
         Self {
             app_state,
             debounce: DebounceClock::new(),
@@ -70,6 +73,7 @@ impl TempusDeckApp {
             history_restore_dialog: HistoryRestoreDialogState::default(),
             crash_recovery_dialog: CrashRecoveryDialogState::new(stale_checkpoint_exists),
             exit_behavior,
+            settings_session,
             exit_confirm_dialog: ExitConfirmDialogState::default(),
             allowed_to_close: false,
             close_after_drain: false,
@@ -82,6 +86,8 @@ impl TempusDeckApp {
             initial_time_draft: &mut self.initial_time_draft,
             info_windows: &mut self.info_windows,
             history_restore_dialog: &mut self.history_restore_dialog,
+            settings_session: &mut self.settings_session,
+            exit_behavior: &mut self.exit_behavior,
         };
         drain.drain(actions)
     }
@@ -128,6 +134,7 @@ impl eframe::App for TempusDeckApp {
                 debounce,
                 selected_tab,
                 initial_time_draft,
+                settings_session,
                 ..
             } = self;
             let mut tab_view = TabView {
@@ -136,6 +143,7 @@ impl eframe::App for TempusDeckApp {
                 now,
                 debounce,
                 initial_time_draft,
+                settings_session,
                 actions: &mut actions,
             };
             tab_view.show(ui);

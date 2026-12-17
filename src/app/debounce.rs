@@ -11,6 +11,10 @@ use std::time::{Duration, Instant};
 
 use crate::domain::TimerAction;
 
+mod settings;
+
+use self::settings::SettingsGates;
+
 /// App-level debounce gate keys (R18): lifecycle buttons keep their domain
 /// `TimerAction` identity wrapped in `Transition`; opening an info window,
 /// saving its details and removing a History card are app concerns and never
@@ -39,6 +43,7 @@ pub struct DebounceClock {
     crash_pause_all_last_used: Option<Instant>,
     exit_close_last_used: Option<Instant>,
     exit_cancel_last_used: Option<Instant>,
+    settings_gates: SettingsGates,
     now_fn: NowFn,
 }
 
@@ -60,6 +65,7 @@ impl DebounceClock {
             crash_pause_all_last_used: None,
             exit_close_last_used: None,
             exit_cancel_last_used: None,
+            settings_gates: SettingsGates::new(),
             now_fn: Box::new(Instant::now),
         }
     }
@@ -76,6 +82,7 @@ impl DebounceClock {
             crash_pause_all_last_used: None,
             exit_close_last_used: None,
             exit_cancel_last_used: None,
+            settings_gates: SettingsGates::new(),
             now_fn,
         }
     }

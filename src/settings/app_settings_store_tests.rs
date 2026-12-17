@@ -29,8 +29,8 @@ pub(super) const ALL_KEYS: [&str; 6] = [
 pub(super) fn unique_settings_directory() -> PathBuf {
     static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
     let id = NEXT_ID.fetch_add(1, Ordering::SeqCst);
-    let directory = PathBuf::from("target/settings-tests")
-        .join(format!("store-{}-{}", std::process::id(), id));
+    let directory =
+        PathBuf::from("target/settings-tests").join(format!("store-{}-{}", std::process::id(), id));
     std::fs::create_dir_all(&directory).unwrap();
     directory
 }
@@ -107,7 +107,9 @@ fn cached_read_is_isolated_after_boot() {
         settings,
     } = store;
     let mut repository = repository;
-    repository.set(LAYOUT_ORIENTATION_KEY, "horizontal").unwrap();
+    repository
+        .set(LAYOUT_ORIENTATION_KEY, "horizontal")
+        .unwrap();
     assert_eq!(settings.layout_orientation(), LayoutOrientation::Vertical);
     let reconstructed = AppSettingsStore::boot(repository, portable_path).unwrap();
     assert_eq!(
@@ -137,7 +139,9 @@ fn db_supplies_fields_the_file_lacks_and_defaults_fill_the_rest() {
     let directory = unique_settings_directory();
     let path = portable_path(&directory);
     let mut repository = in_memory_settings();
-    repository.set(LAYOUT_ORIENTATION_KEY, "horizontal").unwrap();
+    repository
+        .set(LAYOUT_ORIENTATION_KEY, "horizontal")
+        .unwrap();
     std::fs::write(&path, "version=1\nexit.behavior=stop_all\n").unwrap();
     let store = AppSettingsStore::boot(repository, path).unwrap();
     assert_eq!(store.settings().exit_behavior(), ExitBehavior::StopAll);
@@ -159,7 +163,9 @@ fn malformed_file_falls_back_to_db() {
     let directory = unique_settings_directory();
     let path = portable_path(&directory);
     let mut repository = in_memory_settings();
-    repository.set(LAYOUT_ORIENTATION_KEY, "horizontal").unwrap();
+    repository
+        .set(LAYOUT_ORIENTATION_KEY, "horizontal")
+        .unwrap();
     std::fs::write(&path, "version=2\nlayout.orientation=vertical\n").unwrap();
     let store = AppSettingsStore::boot(repository, path).unwrap();
     assert_eq!(

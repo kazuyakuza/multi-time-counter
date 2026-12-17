@@ -38,7 +38,10 @@ fn unicode_generic_symbols_accepted() {
 
 #[test]
 fn zero_and_decimal_rates_accepted() {
-    assert_eq!(HourlyRateDefaults::new("¤", 0.0).unwrap().rate().amount(), 0.0);
+    assert_eq!(
+        HourlyRateDefaults::new("¤", 0.0).unwrap().rate().amount(),
+        0.0
+    );
     assert_eq!(
         HourlyRateDefaults::new("¤", 25.5).unwrap().rate().amount(),
         25.5

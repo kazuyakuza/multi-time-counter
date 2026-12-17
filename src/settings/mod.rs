@@ -1,4 +1,4 @@
-//! Unified, egui-free settings: values, strict codecs, portable file backend
+//! Unified, UI-free settings: values, strict codecs, portable file backend
 //! and the single cached store. No timer repository, UI or clock access.
 
 mod app_settings;

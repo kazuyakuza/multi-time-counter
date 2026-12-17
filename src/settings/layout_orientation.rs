@@ -1,4 +1,4 @@
-//! Portable, egui-free layout-orientation value shared by settings and sizing.
+//! Portable, UI-free layout-orientation value shared by settings and sizing.
 
 /// Chosen arrangement of timer lists. `Vertical` is the default; both values
 /// are persisted through the strict `vertical`/`horizontal` codec.

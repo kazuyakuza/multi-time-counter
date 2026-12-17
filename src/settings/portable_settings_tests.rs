@@ -14,8 +14,8 @@ use super::*;
 fn unique_settings_directory() -> PathBuf {
     static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
     let id = NEXT_ID.fetch_add(1, Ordering::SeqCst);
-    let directory = PathBuf::from("target/settings-tests")
-        .join(format!("test-{}-{}", std::process::id(), id));
+    let directory =
+        PathBuf::from("target/settings-tests").join(format!("test-{}-{}", std::process::id(), id));
     std::fs::create_dir_all(&directory).unwrap();
     directory
 }

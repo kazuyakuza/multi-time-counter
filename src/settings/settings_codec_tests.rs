@@ -13,7 +13,15 @@ fn segment_codec_round_trips_every_valid_state_and_rejects_both_hidden() {
         assert_eq!(encode_segment_visibility(visibility), text);
         assert_eq!(decode_segment_visibility(text), Some(visibility));
     }
-    for text in ["", "mm", "MM:SS", " mm:ss ", "hh:mm:ss:ff", "unknown", "hh:mm:ss\n"] {
+    for text in [
+        "",
+        "mm",
+        "MM:SS",
+        " mm:ss ",
+        "hh:mm:ss:ff",
+        "unknown",
+        "hh:mm:ss\n",
+    ] {
         assert_eq!(decode_segment_visibility(text), None, "{text:?}");
     }
     assert_eq!(
@@ -35,9 +43,18 @@ fn rate_mode_codec_is_strict() {
 
 #[test]
 fn rate_amount_codec_canonicalizes() {
-    assert_eq!(encode_rate_amount(crate::domain::HourlyRate::new(25.5).unwrap()), "25.5");
-    assert_eq!(encode_rate_amount(crate::domain::HourlyRate::new(0.0).unwrap()), "0");
-    assert_eq!(decode_rate_amount("25.5").map(|rate| rate.amount()), Some(25.5));
+    assert_eq!(
+        encode_rate_amount(crate::domain::HourlyRate::new(25.5).unwrap()),
+        "25.5"
+    );
+    assert_eq!(
+        encode_rate_amount(crate::domain::HourlyRate::new(0.0).unwrap()),
+        "0"
+    );
+    assert_eq!(
+        decode_rate_amount("25.5").map(|rate| rate.amount()),
+        Some(25.5)
+    );
     assert_eq!(decode_rate_amount("0").map(|rate| rate.amount()), Some(0.0));
     for text in ["-1", "NaN", "inf", "", "abc"] {
         assert_eq!(decode_rate_amount(text), None, "{text:?}");

@@ -77,12 +77,20 @@ pub(crate) fn write_portable_snapshot(
 
 fn temp_path_for(path: &Path) -> PathBuf {
     match path.file_name() {
-        Some(name) => path.with_file_name(format!("{}.{}", name.to_string_lossy(), TEMP_FILE_EXTENSION)),
+        Some(name) => path.with_file_name(format!(
+            "{}.{}",
+            name.to_string_lossy(),
+            TEMP_FILE_EXTENSION
+        )),
         None => path.with_extension(TEMP_FILE_EXTENSION),
     }
 }
 
-fn write_temp_and_rename(temp: &Path, target: &Path, settings: &AppSettings) -> Result<(), io::Error> {
+fn write_temp_and_rename(
+    temp: &Path,
+    target: &Path,
+    settings: &AppSettings,
+) -> Result<(), io::Error> {
     fs::write(temp, encode_portable_text(settings))?;
     fs::rename(temp, target)
 }

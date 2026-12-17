@@ -7,14 +7,8 @@
 
 use super::style;
 
-/// Window list orientation. The app currently starts in `Vertical`; Wave 5
-/// will update the shell's orientation before a layout switch.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WindowOrientation {
-    Vertical,
-    #[allow(dead_code)]
-    Horizontal,
-}
+/// Shared settings-owned orientation; sizing formulas keep their existing name.
+pub use crate::settings::LayoutOrientation as WindowOrientation;
 
 /// Active (running ∪ paused) and stopped timer counts for a fit estimate.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

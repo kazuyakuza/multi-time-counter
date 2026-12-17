@@ -12,10 +12,14 @@ use super::debounce::DebounceClock;
 use super::initial_time_draft::InitialTimeDraft;
 use super::initial_time_input::InitialTimeInput;
 use super::pause_all_button::PauseAllButton;
+use super::settings_session::SettingsSession;
+use super::settings_tab::SettingsTabView;
 use super::style;
 use super::timer_card::TimerCard;
-use crate::domain::{OffsetSegments, TimerAction, UnixSeconds};
-use crate::persistence::{StoredTimer, TimerDetailsUpdate};
+use crate::domain::UnixSeconds;
+use crate::persistence::StoredTimer;
+
+pub(crate) use super::tab_action::TabAction;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
@@ -34,38 +38,6 @@ impl Tab {
     }
 }
 
-/// One user-initiated action queued by the tab content or an info window
-/// and applied by the shell's action drain after rendering.
-pub enum TabAction {
-    /// New timer with the given initial HH/MM/SS offset — a copy of the draft
-    /// captured at click time, so later edits cannot alter the queued creation.
-    CreateTimer {
-        initial_segments: OffsetSegments,
-    },
-    Apply {
-        timer_id: i64,
-        action: TimerAction,
-    },
-    /// Open (or keep open, idempotently) the per-timer info window.
-    OpenInfo {
-        timer_id: i64,
-    },
-    /// Commit one info window's name and comment drafts together; the
-    /// payload is a copy captured at click time, so later typing cannot
-    /// mutate the queued update.
-    SaveTimerDetails {
-        update: TimerDetailsUpdate,
-    },
-    /// Hide one visible stopped History card in the session temp table.
-    RemoveHistoryTimer {
-        timer_id: i64,
-    },
-    /// Open the Restore confirmation prompt (a zero count never opens it).
-    OpenHistoryRestoreDialog,
-    /// Confirmed bulk restore of every removed timer (queued only by the modal Yes).
-    RestoreRemovedHistoryTimers,
-}
-
 /// Param-object exception to the max-args rule: carries state + selection + now
 /// plus the per-frame debounce, the shell-owned creation draft (kept across
 /// frames) and the deferred-action queue.
@@ -75,6 +47,7 @@ pub struct TabView<'a> {
     pub now: UnixSeconds,
     pub debounce: &'a mut DebounceClock,
     pub initial_time_draft: &'a mut InitialTimeDraft,
+    pub settings_session: &'a mut SettingsSession,
     pub actions: &'a mut Vec<TabAction>,
 }
 
@@ -158,6 +131,7 @@ impl<'a> TabView<'a> {
             let mut card = TimerCard {
                 stored_timer,
                 now: self.now,
+                segment_visibility: self.app_state.settings().segment_visibility(),
                 debounce: &mut *self.debounce,
                 actions: &mut *self.actions,
             };
@@ -189,7 +163,13 @@ impl<'a> TabView<'a> {
         ui.add_space(style::HISTORY_ACTION_SPACING);
     }
 
-    fn render_settings_tab(&self, ui: &mut egui::Ui) {
-        ui.label("Settings (implemented in Wave 5).");
+    fn render_settings_tab(&mut self, ui: &mut egui::Ui) {
+        let mut view = SettingsTabView {
+            app_state: self.app_state,
+            session: &mut *self.settings_session,
+            debounce: &mut *self.debounce,
+            actions: &mut *self.actions,
+        };
+        view.show(ui);
     }
 }

@@ -8,12 +8,16 @@
 
 use super::app_state::AppState;
 use super::clock::now_unix;
+use super::exit_behavior::ExitBehavior;
 use super::history_restore_dialog_state::HistoryRestoreDialogState;
 use super::info_window_state::InfoWindows;
 use super::initial_time_draft::InitialTimeDraft;
+use super::settings_session::SettingsSession;
 use super::tabs::TabAction;
 use crate::domain::{OffsetSegments, TimerAction};
 use crate::persistence::{StoredTimer, TimerDetailsUpdate, TimerTransition, TimerUpdateError};
+
+mod settings;
 
 /// Param-object exception to the max-args rule: everything one drain owns.
 pub struct ActionDrain<'a> {
@@ -21,6 +25,8 @@ pub struct ActionDrain<'a> {
     pub initial_time_draft: &'a mut InitialTimeDraft,
     pub info_windows: &'a mut InfoWindows,
     pub history_restore_dialog: &'a mut HistoryRestoreDialogState,
+    pub settings_session: &'a mut SettingsSession,
+    pub exit_behavior: &'a mut ExitBehavior,
 }
 
 impl ActionDrain<'_> {
@@ -42,6 +48,7 @@ impl ActionDrain<'_> {
                 TabAction::RestoreRemovedHistoryTimers => {
                     self.drain_restore_removed_history_timers()
                 }
+                TabAction::UpdateSettings { update } => self.drain_settings_update(update),
             };
         }
         repaint_required

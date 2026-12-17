@@ -28,11 +28,15 @@ fn stop_all_batch_stops_only_running_and_persists_each_stop() {
     let mut draft = InitialTimeDraft::default();
     let mut windows = InfoWindows::default();
     let mut dialog = HistoryRestoreDialogState::default();
+    let mut settings_session = SettingsSession::new(state.settings().hourly_rate_defaults());
+    let mut exit_behavior_copy = state.exit_behavior();
     let mut drain = ActionDrain {
         app_state: &mut state,
         initial_time_draft: &mut draft,
         info_windows: &mut windows,
         history_restore_dialog: &mut dialog,
+        settings_session: &mut settings_session,
+        exit_behavior: &mut exit_behavior_copy,
     };
     assert!(drain.drain(actions));
     assert!(running_ids(&state).is_empty());
@@ -63,11 +67,15 @@ fn stale_stop_batch_rolls_back_and_continues() {
     let mut draft = InitialTimeDraft::default();
     let mut windows = InfoWindows::default();
     let mut dialog = HistoryRestoreDialogState::default();
+    let mut settings_session = SettingsSession::new(state.settings().hourly_rate_defaults());
+    let mut exit_behavior_copy = state.exit_behavior();
     let mut drain = ActionDrain {
         app_state: &mut state,
         initial_time_draft: &mut draft,
         info_windows: &mut windows,
         history_restore_dialog: &mut dialog,
+        settings_session: &mut settings_session,
+        exit_behavior: &mut exit_behavior_copy,
     };
     let actions = vec![
         TabAction::Apply {
