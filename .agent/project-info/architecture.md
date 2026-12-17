@@ -1,15 +1,19 @@
 # Architecture
 
-> **Status (Wave 4 complete: reopen recompute, crash checkpoint and the exit-behavior
-> close flow implemented and tested):** the timer
+> **Status (Wave 4 complete — reopen recompute, crash checkpoint and the exit-behavior
+> close flow; Wave 5 Task 1 complete — the Settings tab UI with dual portable-file +
+> SQLite persistence implemented and tested):** the timer
 > domain model, time helpers, SQLite persistence
 > core and the `app/` egui shell are implemented and unit-tested — shell, three tabs
-> (Running / History / Settings), timer cards with state-valid debounced actions, live
+> (Running / History / Settings — Settings is the real tab since Wave 5 Task 1), timer
+> cards with state-valid debounced actions, live
 > ticking via the running-only cadence plus the 20261214 Task 5 accepted-change
 > immediate repaint, the initial-time (backdating) creation input, and the
 > per-timer info window (name/comment editing in every state; all other data readonly,
-> especially once stopped). The settings module (`settings/`) and Windows packaging
-> remain planned. Scope source of truth: `brief.md`.
+> especially once stopped). The settings module (`settings/`) is implemented (Wave 5
+> Task 1); its whole-app layout application (Task 2) and per-timer hourly-rate behavior
+> (Task 3) remain in Wave 5, and Windows packaging
+> remains planned. Scope source of truth: `brief.md`.
 
 Contents: [Module Map](#module-map-src) · [Data Flow](#data-flow) · [Boundary Rules](#boundary-rules) · [Critical Paths](#critical-paths) · [Working Notes](#working-notes-for-ai-agents)
 
@@ -18,8 +22,11 @@ Contents: [Module Map](#module-map-src) · [Data Flow](#data-flow) · [Boundary 
 Crate `tempusdeck`. `src/lib.rs` exposes `app`, `domain`, `persistence` and `time`.
 `src/main.rs` is the binary entry point: it boots the app state (data dir → database
 path → timer connection/repository → settings connection/repository → window-geometry
-store single boot read → second settings connection/repository → exit-behavior store
-single boot read/default materialization → checkpoint connection/repository →
+store single boot read → app-settings connection/repository (independent second settings
+connection) → portable settings path resolution (exe directory first, `%APPDATA%\TempusDeck`
+fallback) → `AppSettingsStore::boot` (one portable read + six SQLite `get`s, per-field
+file > DB > default, zero boot writes — the Wave 4 Task 3 `ExitBehaviorStore` boot site
+was REPLACED by this, not duplicated; Wave 5 Task 1) → checkpoint connection/repository →
 `CheckpointStore` single boot load → machine timezone) before `eframe::run_native`
 (Wave 4 Tasks 2–3), then opens the
 window at the restored persisted geometry when a valid record exists, otherwise at the
@@ -60,7 +67,7 @@ to stderr with a non-zero exit and no window.
   - DTOs: `StoredTimer`, `TimerTransition`, `TimerDetailsUpdate`, `CheckpointSnapshot`.
   - Typed errors: `StorageError`, `TimerUpdateError`.
   - Tests: in-memory SQLite under `persistence/tests/`.
-- `app/` (implemented; Wave 2 shell + Wave 3 Tasks 1–4) — egui shell: boot wiring in `main.rs` (before
+- `app/` (implemented; Wave 2 shell + Wave 3 Tasks 1–4 + 20261214 feedback batch + Wave 4 Tasks 1–4 + Wave 5 Task 1) — egui shell: boot wiring in `main.rs` (before
   `run_native`),
   egui-free `AppState` over the repositories with `create_timer` (creation IS start;
   validates the initial-time `OffsetSegments` into an `InitialOffset` that backdates the
@@ -87,9 +94,25 @@ to stderr with a non-zero exit and no window.
    `Remove` hides a card into the session temp table and a conditional `Restore` row above
    the scroll area re-opens the confirm modal — rendering-level only, no DB rows are ever
    deleted; 20261214 Task 4) and
-   Settings placeholder (Wave 5); `timer_card.rs` renders one
+   Settings tab IMPLEMENTED in Wave 5 Task 1 (`tabs.rs` selector row stays the sole tab
+   title; `render_settings_tab` delegates to `settings_tab.rs` — one vertical
+   `egui::ScrollArea` with the fixed section order Time display → Layout → Exit behavior
+   → Hourly rate → inline save-error row (when present) → About always last, the single
+   read-only line `TempusDeck v<CARGO_PKG_VERSION>` via `env!("CARGO_PKG_VERSION")`;
+   rows rendered by `settings_choice_controls.rs` (HH/SS toggles with the never-both-hidden
+   invariant enforced BOTH in the UI enabled matrix and through `SegmentVisibility`) and
+   `settings_hourly_rate.rs` (mode checkbox + conditional symbol/rate drafts + explicit
+   Save; editing never persists, only Save queues); shell-owned egui-free
+   `settings_session.rs` holds the drafts and the one inline error; every accepted change
+   queues the new `TabAction::UpdateSettings { update }` — the `TabAction` enum itself was
+   extracted to `tab_action.rs` (re-exported through `tabs.rs`) with `tabs.rs` staying the
+   dispatch point; Task 1 persists the orientation value only — the shell stays Vertical,
+   the whole-app switch is Task 2); `timer_card.rs` renders one
    card per stored timer with a visual hierarchy (restyled by the 20261214 Task 2
-   batch) — primary live HH:MM:SS elapsed readout in the counter row (left) with the
+    batch) — primary live HH:MM:SS elapsed readout in the counter row (left; since Wave 5
+    Task 1 formatted through the cached `SegmentVisibility` passed by `tabs.rs::render_cards`
+    into every Running AND History card — hidden segments omitted, the `--:--:--` error
+    placeholder unchanged) with the
    state-valid lifecycle glyph buttons ⏸/▶/⏹ right-aligned and vertically centered
    (28-point glyphs in 44-point min-size icon buttons, 8-point gap, tooltips and
    accessibility labels), secondary strong 20-point name + separator and 16-point
@@ -110,15 +133,27 @@ to stderr with a non-zero exit and no window.
     three segment editors and "New timer" together, Task 1), the two Task 4
     Restore gates (prompt and confirmation, 300 ms each, never sharing a key) and the
     Task 5 Pause-all gate (`allow_pause_all`/`mark_pause_all_used`, same 300 ms window,
-    never a sentinel timer id nor a `DebounceAction` key);
+    never a sentinel timer id nor a `DebounceAction` key), the two Wave 4 Task 2 crash
+    gates, the two Wave 4 Task 3 exit-modal gates and — Wave 5 Task 1, declared in the
+    private child `debounce/settings.rs` — FIVE independent settings gates
+    (`allow_segment_visibility`, `allow_layout_orientation`, `allow_exit_behavior_setting`
+    — distinct from the exit-modal Close/Cancel gates — `allow_hourly_rate_mode` and
+    `allow_hourly_rate_defaults`, all on the same 300 ms window, mutually independent and
+    independent of every pre-existing gate; the symbol/rate editors are never gated, only
+    accepted clicks and the explicit Save mark their gate);
    user actions
    queue as `TabAction` (incl. `CreateTimer` carrying a copied `OffsetSegments`, `OpenInfo`
-   and `SaveTimerDetails` carrying a click-time `TimerDetailsUpdate` copy, and the Task 4
+   and `SaveTimerDetails` carrying a click-time `TimerDetailsUpdate` copy, the Task 4
    trio `RemoveHistoryTimer { timer_id }` / `OpenHistoryRestoreDialog` /
-   `RestoreRemovedHistoryTimers`) and the
+   `RestoreRemovedHistoryTimers`, and the Wave 5 Task 1 `UpdateSettings { update }` carrying
+   a click-time `SettingsUpdate` copy) and the
     shell drains them post-render through the extracted egui-free `action_drain` dispatcher
-    (whose param object gained the dialog state; the History arms read no clock and
-    reload at most once); Task 5 adds no `TabAction` variant — its `Pause all` button
+    (whose param object gained the dialog state and — Wave 5 Task 1 — the `settings_session`
+    borrow plus the shell's cached `ExitBehavior` copy; the History arms read no clock and
+    reload at most once; the settings child arm `action_drain/settings.rs` persists the
+    granular update through `AppState` — success refreshes the cached exit copy and clears
+    the inline error, failure records the full `SettingsError` text inline; BOTH outcomes
+    request the §6 follow-up repaint and neither reads a clock, reloads timers nor retries); Task 5 adds no `TabAction` variant — its `Pause all` button
     queues one existing `Apply(Pause)` per click-time `running_timers()` id in ascending
     persisted-creation (`ORDER BY id`) slice order — and the drain now returns the
     `repaint_required` accepted-change flag per the R18 matrix (accepted Create/Apply,
@@ -222,12 +257,40 @@ to stderr with a non-zero exit and no window.
     `debounce.rs`, and the private `tempus_deck_app/exit.rs` child (CancelClose only
     for an intercepted request, post-drain authorized `ViewportCommand::Close`,
     per-id existing `Apply(Pause)`/`Apply(Stop)` batches in ascending
-    persisted-creation slice order). Settings-tab controls remain Wave 5 — no
-    setting UI was added.
-    Planned: layout switching (Wave 5).
-- `settings/` (planned, Wave 5) — the user's settings choices (segment visibility, layout
-  orientation, exit behavior, hourly-rate defaults). Segment-visibility validation already
-  lives in `time/`.
+    persisted-creation slice order). (The Task 3 store description above is historical:
+    Wave 5 Task 1 moved `ExitBehavior` + codec into `settings/` — re-exported through
+    `app/exit_behavior.rs`, which keeps only the close-directive matrix — and REPLACED
+    `ExitBehaviorStore` with the unified `AppSettingsStore`, deliberately removing the
+    boot `notify` materialization: boot now performs ZERO settings writes; the close
+    matrix, interception and modal flow are unchanged.)
+    Wave 5 Task 1 implemented the Settings tab UI and its dual file+SQLite persistence;
+    planned within Wave 5: applying the stored layout orientation to the whole app
+    (Task 2) and the per-timer hourly-rate behavior (Task 3).
+- `settings/` (implemented; Wave 5 Task 1) — egui-free, UI-independent unified settings
+  module (never imports `app/`, owns no timer repository, reads no clock): the resolved
+  `AppSettings` snapshot (segment visibility, layout orientation, exit behavior, hourly-rate
+  mode + validated `HourlyRateDefaults` `¤`/0.0 defaults), the five-variant granular
+  `SettingsUpdate`, strict scalar codecs + six logical key constants shared by BOTH
+  persistence backends (`time.segment_visibility`, `layout.orientation`, `exit.behavior`,
+  `hourly_rate.mode`, `hourly_rate.default_symbol`, `hourly_rate.default_rate`), the
+  portable-file backend (D1/D2: `tempusdeck-settings.txt` beside the executable —
+  `current_exe` directory first, `%APPDATA%\TempusDeck` fallback, `./` last; versioned
+  `key=value` text whose FIRST line must be exactly `version=1` or the whole file is
+  rejected; first-`=` split keeps values verbatim, unknown/malformed lines ignored,
+  duplicate keys last-wins, LF/CRLF read with LF canonical write; writes are complete
+  snapshots via temp-file + rename), and the single cached `AppSettingsStore`: `boot`
+  resolves per field portable-file > SQLite > default with ZERO boot writes (D3 — the old
+  eager `notify` upsert is gone; a portable read failure is non-fatal stderr, a DB read
+  failure is boot-fatal `BootError::Settings`), and the single `update` save writes the
+  FILE first, then the six DB rows, committing the in-memory cache only after BOTH
+  succeed (D4 — no transaction/retry/rollback claimed; recovery is the next successful
+  save or a restart, where the higher-precedence file converges the system; typed
+  `SettingsError` texts `portable settings write failure: …` /
+  `database settings write failure: …` / `database settings read failure: …` reach the
+  Settings tab as one inline error row). Segment-visibility validation stays in `time/`;
+  `LayoutOrientation` is the shared orientation (`window_sizing` re-exports it as
+  `WindowOrientation`). Egui-free tests live under `src/settings/*_tests.rs` over real
+  in-memory SQLite and real files in unique `target/settings-tests/` directories.
 
 ## Data Flow
 
@@ -263,11 +326,14 @@ to stderr with a non-zero exit and no window.
    clear) or `Pause all` queues one existing `Apply(Pause)` per click-time RUNNING id;
    Escape/backdrop keep timers running. Task 3's exit-behavior options must preserve this
    same `on_exit` clear for every accepted clean close.
-4. Exit behavior (Wave 4 Task 3): at boot a SECOND independent settings connection
-   feeds `ExitBehaviorStore` (one `get` on `exit.behavior`; a valid row wins, a
-   missing/malformed row selects `Notify` and writes one canonical `notify` row)
+4. Exit behavior (Wave 4 Task 3; store unified in Wave 5 Task 1): at boot the SECOND
+   independent settings connection feeds the unified `AppSettingsStore` together with the
+   portable file (per-field file > DB > default resolution of `exit.behavior` — a valid
+   row or file value wins with NO write; a missing/malformed value simply resolves to
+   `Notify`, the old canonical-`notify` upsert was removed — zero boot writes; see item 9)
    before the checkpoint connection; `with_state` copies the cached `ExitBehavior`
-   before moving `AppState`. Each native close request evaluates the pure
+   before moving `AppState`, and the settings drain arm refreshes that copy after every
+   successful exit-behavior save (still no close-time DB read). Each native close request evaluates the pure
    `(behavior, has_running_timers)` matrix: zero RUNNING timers always closes
    directly; otherwise `close` closes directly, `notify` cancels that request and
    shows the confirmation modal (Close confirms, Cancel/Escape/backdrop dismiss
@@ -311,10 +377,10 @@ to stderr with a non-zero exit and no window.
    the sole source of elapsed time and timer state (items 2–4 carry the details):
    - **Boot (clean or after a crash):** `main.rs::boot_app_state` loads every
      timer from SQLite, so every non-stopped timer recomputes its elapsed from
-     the persisted timestamps before the window opens (item 2 — close/reopen
-     loses nothing); the same boot chain performs the single checkpoint load
-     (stale iff `now - saved_at >= 300` — item 3) and the single `exit.behavior`
-     read/default write (item 4).
+      the persisted timestamps before the window opens (item 2 — close/reopen
+      loses nothing); the same boot chain performs the single checkpoint load
+      (stale iff `now - saved_at >= 300` — item 3) and the single zero-write
+      settings resolution (item 9).
    - **Previous session crashed:** the stale row arms the one-shot crash modal
      before the window opens — Restore keeps the reloaded timers exactly as
      persisted or Pause all queues the existing per-id `Apply(Pause)` (item 3);
@@ -325,8 +391,27 @@ to stderr with a non-zero exit and no window.
      deferred `ViewportCommand::Close` is sent after the drain, and every
      accepted clean close reaches `on_exit`, which clears the checkpoint BEFORE
      the geometry write (item 3) — no stale row survives a clean exit.
-   - **Kill/crash mid-session:** `on_exit` never runs, the last checkpoint row
-     stays, and the next boot re-enters this flow at the stale-row modal above.
+    - **Kill/crash mid-session:** `on_exit` never runs, the last checkpoint row
+      stays, and the next boot re-enters this flow at the stale-row modal above.
+9. Settings dual persistence (Wave 5 Task 1, decisions D1–D4): a Settings-tab control
+   click passes its gate, re-validates (segment invariant via `SegmentVisibility`), marks
+   the gate, clears the inline error and queues one copied `TabAction::UpdateSettings`;
+   the renderer NEVER touches a store, file or DB. At boot `AppSettingsStore::boot` reads
+   the portable `tempusdeck-settings.txt` beside the exe (missing → contributes nothing;
+   I/O error → non-fatal stderr, contributes nothing) plus the six `settings` rows (a DB
+   read error is boot-fatal), resolving every field file > DB > `AppSettings::default()`
+   with ZERO writes, then caches the snapshot — frames and the close flow only ever read
+   that cache (no per-frame DB/file IO anywhere). The single save path runs in the drain:
+   clone the cache, apply the one granular update, write the COMPLETE file snapshot
+   (temp + rename, LF, `version=1` header), then write the six DB rows, and commit the
+   cache ONLY after both backends succeed. A failure returns the typed `SettingsError`
+   text to the inline session error row, leaves cache/drafts/exit copy untouched, and
+   still requests the follow-up frame; there is no transaction, retry or rollback — the
+   file-then-DB order makes the next boot converge (the higher-precedence file wins over
+   a possibly-stale DB) and the next successful save rewrites both. Only a successful
+   hourly-defaults save reconciles the shell-owned drafts to the canonical saved values.
+   `window.geometry` stays solely owned by `WindowGeometryStore` — not part of
+   `AppSettings`.
 
 ## Boundary Rules
 
@@ -351,7 +436,11 @@ to stderr with a non-zero exit and no window.
   reopen-recompute, injected-time checkpoint-lifecycle and AppState boot-decision
   tests.
 - Settings invariants (segments never both hidden; rate immutability) — segment rule
-  implemented in Wave 1; settings UI in Wave 5.
+  implemented in Wave 1 and enforced a second time through the Wave 5 Task 1 Settings tab
+  (UI enabled matrix + `SegmentVisibility` re-validation + strict codecs rejecting
+  both-hidden storage text); the Settings tab UI (visibility, orientation value, exit
+  behavior, hourly defaults, About) is implemented in Wave 5 Task 1; per-timer rate
+  immutability arrives with Wave 5 Task 3.
 
 ## Working Notes for AI Agents
 
@@ -359,8 +448,18 @@ to stderr with a non-zero exit and no window.
   `#[path]` files `src/domain/timer_*_tests.rs` and `src/app/*_tests.rs` — including
   `src/app/debounce_tests.rs` (the generalized debounce-key gate tests split out of
   `debounce.rs`) and `src/app/info_window_lifecycle_tests.rs` (a nested `#[path]` child
-  declared from `info_window_state_tests.rs`) — and in-memory SQLite tests under
-  `src/persistence/tests/` (`timer_round_trip_tests.rs` is the end-to-end usage example).
+  declared from `info_window_state_tests.rs`) — in-memory SQLite tests under
+  `src/persistence/tests/` (`timer_round_trip_tests.rs` is the end-to-end usage example),
+  and the Wave 5 Task 1 settings tests declared `#[path]` from their production owners:
+  `src/settings/*_tests.rs` (eight files over real in-memory SQLite + real portable files
+  in unique gitignored `target/settings-tests/` dirs via the test-only `test_helpers`
+  module; the store scenarios split `app_settings_store_tests.rs` +
+  `app_settings_store_failure_tests.rs` for the 200-line cap) and the egui-free app-side
+  `src/app/settings_session_tests.rs`, `src/app/settings_choice_controls_tests.rs`,
+  `src/app/debounce/settings_tests.rs`, `src/app/action_drain/settings_tests.rs` +
+  `settings_rate_tests.rs` (the `action_drain_repaint_extra_tests.rs` nested child is the
+  file-cap split of relocated repaint tests; `settings_tab.rs` and `settings_hourly_rate.rs`
+  are untested renderers by design).
 - New items keep the Boundary Rules above: declare `mod` + `pub use` in the owning `mod.rs`,
   put validation in `domain/`/`time/` and SQL text only in `persistence/`.
 - Gate: any `src/` change must pass the container harness `scripts/dev-checks.sh` (fmt-check,
@@ -377,15 +476,23 @@ to stderr with a non-zero exit and no window.
   `docs/egui-ui-conventions.md` §6.
 - Debounce rule: `DebounceClock` gates every click — keyed per (timer id, action) plus
   independent global gates (creation, the two Task 4 History Restore prompt/confirm
-  gates, the Task 5 Pause-all gate, the two Wave 4 Task 2 crash-modal gates and the two
-  Wave 4 Task 3 exit-modal gates, never sharing a key; full list:
+  gates, the Task 5 Pause-all gate, the two Wave 4 Task 2 crash-modal gates, the two
+  Wave 4 Task 3 exit-modal gates and the five Wave 5 Task 1 settings gates — segment
+  visibility, layout orientation, exit-behavior SETTING (never sharing a key with the
+  exit-modal gates), hourly-rate mode and hourly-rate defaults, all declared in the
+  private `debounce/settings.rs` child and never sharing a key with each other or any
+  pre-existing gate; full list:
   `docs/egui-ui-conventions.md` §5), 300 ms window; pattern:
    check `allow` → render enabled/disabled → on click `mark_used` then queue the action.
-- Exit behavior rule (Wave 4 Task 3): close interception lives in the private
-  `tempus_deck_app/exit.rs` child; `allowed_to_close` guards the programmatic Close;
-  the setting is read once at boot and persisted only at boot default materialization
-  or an explicit `save` (Wave 5 UI); the sole checkpoint clear remains `on_exit`
-  (every accepted clean close reaches it, a cancelled Notify request does not).
+- Exit behavior rule (Wave 4 Task 3; store unified in Wave 5 Task 1): close interception
+  lives in the private `tempus_deck_app/exit.rs` child; `allowed_to_close` guards the
+  programmatic Close; the setting is resolved ONCE at boot through `AppSettingsStore`
+  (per-field portable file > DB > default) with NO boot write at all (the old default-`notify`
+  materialization is deliberately gone — a valid portable exit value can never be
+  overwritten by a default), is persisted only by a UI-initiated settings save (the single
+  dual-write `update`, file then DB), and the shell's cached copy refreshes only after a
+  successful drained save — never a close-time DB read; the sole checkpoint clear remains
+  `on_exit` (every accepted clean close reaches it, a cancelled Notify request does not).
 - History Remove/Restore rule (20261214 Task 4): the temp table is in-memory session
   state ONLY — DB rows are never deleted or updated by Remove/Restore, temp is empty at
   every app open by construction (cleanup-on-app-open policy: no persisted ids, no
@@ -395,7 +502,10 @@ to stderr with a non-zero exit and no window.
 - Style rule: all text sizes, card spacing and window-sizing values are `app/style.rs`
   constants — no hard-coded
   sizes in rendering files; `style::apply` mutates only `text_styles` once per app lifetime;
-  card hierarchy: primary elapsed readout, secondary name/dates, tertiary buttons.
+  card hierarchy: primary elapsed readout, secondary name/dates, tertiary buttons. Wave 5
+  Task 1 adds the single visual token `SETTINGS_SECTION_SPACING` 12 (Settings-tab fixed
+  sections); the hourly-rate decimals/drag-speed constants are BEHAVIOR constants living
+  in `settings_hourly_rate.rs`, not style tokens.
 - Window sizing rule (rewritten by the 20261214 Task 1 batch): user geometry persists —
   the `window.geometry` settings record (`v1,<w>,<h>,<x>,<y>`, logical points) is read
   ONCE at boot and written ONCE on clean exit (`on_exit`, stderr on failure); launch
@@ -406,11 +516,16 @@ to stderr with a non-zero exit and no window.
   read `input.viewport().monitor_size`, no retry on `None`) and sends
   `ViewportCommand::MinInnerSize` then `InnerSize`; later frames, tab switches and
   timer actions never auto-resize, so user resizes survive to the next run. The
-  reusable `fit_window_to_content` + `orientation` field is the Wave 5
-  orientation-switch hook (both mode formulas and guards exist and are tested; no
-  switch/UI in Task 1).
+   reusable `fit_window_to_content` + `orientation` field is the Wave 5
+   orientation-switch hook (both mode formulas and guards exist and are tested; both
+   `LayoutOrientation` values are selectable/persisted since Wave 5 Task 1 while the
+   shell's private orientation stays `Vertical` — the whole-app application is Task 2).
 - No per-frame DB reads: repositories are queried only at boot and on `reload_from_db()`
-  after state changes or error recovery; frames read in-memory lists only.
+  after state changes or error recovery; frames read in-memory lists only. Settings follow
+  the same rule through `AppSettingsStore`: reads are boot-only (the cached snapshot serves
+  every frame incl. the Settings tab and the close flow) and writes happen ONLY on a
+  drain-handled accepted change (save-on-change, dual file + DB) — never per frame and
+  never on an editor keystroke/drag.
 - Clock discipline: one display `now_unix()` per frame, plus one per drained Create/Apply;
   OpenInfo/Save and the three History Remove/Restore actions read no clock; `clock.rs`
   remains the sole `SystemTime::now()` call site.
