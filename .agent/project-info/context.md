@@ -18,6 +18,20 @@ Wave 4 step-5 closeout (TODO rename, merge to `main`, push `origin` ONLY).
 
 ## Recent Changes
 
+- Wave 5 Task 1 4.1a (2026-12-17): created
+  `.kilo/plans/20261217-wave5-task1-settings-tab-frontend-spec.md` with R1–R24,
+  V1–V32 and OP-T1-1..10. It pins the Settings section/control order,
+  never-both-hidden UI + `SegmentVisibility` enforcement, segment-driven
+  Running/History elapsed formatting, value-only orientation (Task 2 hook
+  reserved), effective exit-behavior selection, hourly mode/default drafts with
+  explicit Save, About via `env!("CARGO_PKG_VERSION")`, one unified boot-cached
+  `AppSettingsStore`, granular `UpdateSettings` drain actions, five independent
+  settings gates, settings outcome repaint classification, egui-free/in-memory
+  SQLite tests and cap-safe module extractions. Portable filename/format, exe
+  path/fallback, file-vs-DB precedence and dual-write failure recovery are
+  explicitly reserved as D1–D4 for Task 1 4.1b; no implementer choice or new
+  dependency is allowed. Specification-only: no `src/` changes, container gate,
+  TODO edit or commit; next is Task 1 4.1b planning. OP checks remain PENDING.
 - Wave 4 Task 4 4.2–4.6 (2026-12-16): tests & docs closeout. The audit confirmed
   the TODO's test bullets were already satisfied by Task 1 (6 reopen-recompute
   tests, `app_state_reopen_recompute_tests.rs`) and Task 2 (9 injected-time

@@ -10,7 +10,7 @@
 
 ## Tasks
 
-### Task 1: Settings tab UI
+### Task 1: Settings tab UI [DONE]
 
 - Implement the Settings tab (currently placeholder) with controls for:
   - HH/SS segment visibility: user may hide or show the HH (hours) and SS (seconds)
