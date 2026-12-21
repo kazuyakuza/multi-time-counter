@@ -56,7 +56,7 @@
 - Enabling/disabling the mode NEVER removes rate properties or totals from
   running or historical timers where they were set.
 
-### Task 4: Front-end spec + verification + tests + docs
+### Task 4: Front-end spec + verification + tests + docs [DONE]
 
 - Front-end technical spec (4.1a) before UI implementation; front-end verification
   report (4.5a) after.
