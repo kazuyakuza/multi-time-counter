@@ -508,7 +508,7 @@ predicate is permitted.
    `src/settings/test_helpers.rs`) and the store files `src/settings/app_settings_store_tests.rs`
    (7) + `src/settings/app_settings_store_failure_tests.rs` (5, `PRAGMA query_only` /
    directory-as-path failure injection) — all declared `#[path]` from their production
-   owners; the app-side `src/app/settings_session_tests.rs` (6),
+   owners; the app-side `src/app/settings_session_tests.rs` (10, incl. the four review-cycle dirty-comparison tests),
    `src/app/settings_choice_controls_tests.rs` (1, egui-free enabled matrix),
    `src/app/debounce/settings_tests.rs` (4, declared from `debounce/settings.rs`),
    `src/app/action_drain/settings_tests.rs` (3) + `src/app/action_drain/settings_rate_tests.rs`
