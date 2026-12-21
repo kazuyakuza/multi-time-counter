@@ -3,20 +3,21 @@
 ## Current Work Focus
 
 Wave 5 (Settings tab, dual portable-file + SQLite persistence, whole-app layout
-orientation and per-timer hourly rate) is IMPLEMENTATION-COMPLETE on
-`feat/wave5-settings-hourly-rate` (Tasks 1–3 `[DONE]`; version 0.4.0; Task 3's
-container gate green — `ALL CHECKS PASSED`, exit 0, 388 tests). Task 4 (this
-task) audits the settings invariants (never-both-hidden, rate immutability,
-mode-toggle rate preservation — all covered by existing tests, cited in
-`architecture.md`), fixes the `target/settings-tests/` stale-fixture hygiene
-(pid-reuse self-healing in `src/settings/test_helpers.rs`), runs the final
-wave container gate and closes the docs audit. Remaining: operator Windows GUI
-validation (OP-T1-1..10, OP-T2-1..6, OP-T3-1..5 — ALL PENDING, container
-success is never GUI evidence) and the Wave 5 step-5 closeout (TODO rename,
-merge to `main`, push `origin` ONLY).
+orientation and per-timer hourly rate) is CLOSED: all 4 tasks `[DONE]`, TODO
+renamed `20261209-todo-7-wave5-settings-hourly-rate-DONE.md`, branch
+`feat/wave5-settings-hourly-rate` merged fast-forward to `main` (`b83d9f7`),
+pushed to `origin main`, branch deleted (2026-12-21). Version 0.4.0; final
+container gate green twice — `ALL CHECKS PASSED`, exit 0, 388 tests. Remaining:
+operator Windows GUI validation (OP-T1-1..10, OP-T2-1..6, OP-T3-1..5 — ALL
+PENDING, container success is never GUI evidence) and then Wave 6.
 
 ## Recent Changes
 
+- Wave 5 closeout (2026-12-21): step 5 of the Critical Workflow. TODO file
+  renamed `-DONE` (`b83d9f7`), `feat/wave5-settings-hourly-rate` merged
+  fast-forward to `main` (`f8085f9..b83d9f7`, no conflicts), feature branch
+  deleted after merge verification, `main` pushed to `origin` ONLY
+  (`8b4d258..b83d9f7`). Working tree clean; `base-project` untouched.
 - Wave 5 Task 4 4.2 (2026-12-17): tests & docs closeout. The invariant audit
   found all three TODO-named invariants already tested (never-both-hidden —
   `segment_visibility.rs`, `settings_codec_tests.rs`,
@@ -271,23 +272,23 @@ merge to `main`, push `origin` ONLY).
 
 ## Immediate Next Steps
 
-1. Operator Windows validation of the 20261214 feedback batch (all PENDING;
-   container success is never GUI evidence). Run the consolidated pending
-   checklists: OP-T1-01..05 (`.kilo/plans/20261214-feedback-task1-frontend-verification.md`
+1. Operator Windows validation of the 20261214 feedback batch AND Wave 5 (all
+   PENDING; container success is never GUI evidence). Run the consolidated
+   pending checklists: OP-T1-01..05 (`.kilo/plans/20261214-feedback-task1-frontend-verification.md`
    §8), OP-T2-1..8, OP-T3-1..5, OP-T4-1..9, OP-T5-1..9 (each in its task's
-   frontend-verification report §).
+   frontend-verification report §), plus the Wave 5 checklists OP-T1-1..10,
+   OP-T2-1..6 and OP-T3-1..5 (each in its `20261217-wave5-task<n>-frontend-verification.md` §).
 2. Q1 closure hinges on dated OP-T5-9 evidence; nothing gets patched during
    validation.
-3. The fresh operator exe must be rebuilt from `feat/operator-feedback-batch` before
-   validation — the `dist/` exe is still the pre-batch build. Use the cross-build +
-   copy pattern documented in Environment Facts below.
-4. Wave 5 closeout (step 5) is next once Task 4 is `[DONE]`: rename the TODO file `-DONE`, commit plan artifacts, merge `feat/wave5-settings-hourly-rate` to `main` and push to `origin` ONLY.
+3. The fresh operator exe must be rebuilt from `main` (v0.4.0, now includes
+   Wave 5) before validation — the `dist/` exe is still a pre-Wave-5 build.
+   Use the cross-build + copy pattern documented in Environment Facts below.
+4. Wave 6 is the next wave (Windows packaging/changelog/etc. — process strictly
+   in order after operator validation of Waves 4/feedback-batch/Wave 5; each
+   wave runs on its own `feat/<name>` branch).
 5. Process waves strictly in order (each wave depends on the previous ones).
 6. Do NOT add changelog entries until the working MVP (v1.0.0) exists (Wave 6).
 7. Each wave runs on its own `feat/<name>` branch.
-8. Wave 3 must read `docs/egui-ui-conventions.md` and
-   `.agent/project-info/architecture.md` "Working Notes for AI Agents"
-   (repaint cadence, debounce, stable ordering, window sizing, style policy, gate).
 
 ## Environment Facts
 
