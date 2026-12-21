@@ -2,7 +2,10 @@
 
 > **Status (Wave 4 complete — reopen recompute, crash checkpoint and the exit-behavior
 > close flow; Wave 5 Task 1 complete — the Settings tab UI with dual portable-file +
-> SQLite persistence implemented and tested):** the timer
+> SQLite persistence implemented and tested; Wave 5 Task 2 complete — the stored layout
+> orientation applies to the whole app: boot init from the cached settings, one window
+> re-fit per accepted orientation switch, and per-orientation containers in all three
+> tabs, implemented and tested):** the timer
 > domain model, time helpers, SQLite persistence
 > core and the `app/` egui shell are implemented and unit-tested — shell, three tabs
 > (Running / History / Settings — Settings is the real tab since Wave 5 Task 1), timer
@@ -11,8 +14,8 @@
 > immediate repaint, the initial-time (backdating) creation input, and the
 > per-timer info window (name/comment editing in every state; all other data readonly,
 > especially once stopped). The settings module (`settings/`) is implemented (Wave 5
-> Task 1); its whole-app layout application (Task 2) and per-timer hourly-rate behavior
-> (Task 3) remain in Wave 5, and Windows packaging
+> Task 1); its per-timer hourly-rate behavior
+> (Task 3) remains in Wave 5, and Windows packaging
 > remains planned. Scope source of truth: `brief.md`.
 
 Contents: [Module Map](#module-map-src) · [Data Flow](#data-flow) · [Boundary Rules](#boundary-rules) · [Critical Paths](#critical-paths) · [Working Notes](#working-notes-for-ai-agents)
@@ -67,7 +70,7 @@ to stderr with a non-zero exit and no window.
   - DTOs: `StoredTimer`, `TimerTransition`, `TimerDetailsUpdate`, `CheckpointSnapshot`.
   - Typed errors: `StorageError`, `TimerUpdateError`.
   - Tests: in-memory SQLite under `persistence/tests/`.
-- `app/` (implemented; Wave 2 shell + Wave 3 Tasks 1–4 + 20261214 feedback batch + Wave 4 Tasks 1–4 + Wave 5 Task 1) — egui shell: boot wiring in `main.rs` (before
+- `app/` (implemented; Wave 2 shell + Wave 3 Tasks 1–4 + 20261214 feedback batch + Wave 4 Tasks 1–4 + Wave 5 Tasks 1–2) — egui shell: boot wiring in `main.rs` (before
   `run_native`),
   egui-free `AppState` over the repositories with `create_timer` (creation IS start;
   validates the initial-time `OffsetSegments` into an `InitialOffset` that backdates the
@@ -95,7 +98,7 @@ to stderr with a non-zero exit and no window.
    the scroll area re-opens the confirm modal — rendering-level only, no DB rows are ever
    deleted; 20261214 Task 4) and
    Settings tab IMPLEMENTED in Wave 5 Task 1 (`tabs.rs` selector row stays the sole tab
-   title; `render_settings_tab` delegates to `settings_tab.rs` — one vertical
+   title; `render_settings_tab` delegates to `settings_tab.rs` — the vertical arrangement renders one vertical
    `egui::ScrollArea` with the fixed section order Time display → Layout → Exit behavior
    → Hourly rate → inline save-error row (when present) → About always last, the single
    read-only line `TempusDeck v<CARGO_PKG_VERSION>` via `env!("CARGO_PKG_VERSION")`;
@@ -106,11 +109,21 @@ to stderr with a non-zero exit and no window.
    `settings_session.rs` holds the drafts and the one inline error; every accepted change
    queues the new `TabAction::UpdateSettings { update }` — the `TabAction` enum itself was
    extracted to `tab_action.rs` (re-exported through `tabs.rs`) with `tabs.rs` staying the
-   dispatch point; Task 1 persists the orientation value only — the shell stays Vertical,
-   the whole-app switch is Task 2); `timer_card.rs` renders one
+   dispatch point; Wave 5 Task 2 APPLIED the orientation whole-app: `with_state` seeds the
+    shell's private `orientation` from the cached `AppSettings` and `TabView` carries a
+    read-only copy — the card containers moved to the private child `tabs/card_lists.rs` and
+    dispatch per orientation (Vertical = the unchanged stacked `ScrollArea::vertical`;
+    Horizontal = the SAME cards in ONE non-wrapped row inside `ScrollArea::both`, matching the
+    frozen `row_width` basis, empty-state labels kept inside the scroll area and the
+    creation/action/Restore rows outside every container), and Settings dispatches too: the
+    Task 1 vertical form byte-identical, the Horizontal form one `horizontal_wrapped` row of
+    self-contained vertical section columns inside `ScrollArea::both`, each at least
+    `CARD_WIDTH_TARGET` wide, About right-most/last, the error column only while an error is
+    present (DT2-1) — identical content, order, labels and gates in both arrangements, zero
+    new `style.rs` tokens, no per-orientation fork); `timer_card.rs` renders one
    card per stored timer with a visual hierarchy (restyled by the 20261214 Task 2
     batch) — primary live HH:MM:SS elapsed readout in the counter row (left; since Wave 5
-    Task 1 formatted through the cached `SegmentVisibility` passed by `tabs.rs::render_cards`
+     Task 1 formatted through the cached `SegmentVisibility` passed by `tabs/card_lists.rs::render_cards`
     into every Running AND History card — hidden segments omitted, the `--:--:--` error
     placeholder unchanged) with the
    state-valid lifecycle glyph buttons ⏸/▶/⏹ right-aligned and vertically centered
@@ -153,7 +166,18 @@ to stderr with a non-zero exit and no window.
     reload at most once; the settings child arm `action_drain/settings.rs` persists the
     granular update through `AppState` — success refreshes the cached exit copy and clears
     the inline error, failure records the full `SettingsError` text inline; BOTH outcomes
-    request the §6 follow-up repaint and neither reads a clock, reloads timers nor retries); Task 5 adds no `TabAction` variant — its `Pause all` button
+    request the §6 follow-up repaint and neither reads a clock, reloads timers nor retries;
+     Wave 5 Task 2 gave the param object the `orientation_switch: Option<WindowOrientation>`
+     report field — set ONLY on a successful `LayoutOrientation` save, behind the
+     single-section guard `if orientation_update.is_some()` so a later successful
+     non-orientation update in the same drain never overwrites the report (caller-approved
+     success-arm amendment), and `reload_on_error`/`synchronize_info_windows` moved VERBATIM
+     to the new private `action_drain/info_sync.rs` child for the file cap); the shell
+     consumes the report immediately after the drain via
+     `tempus_deck_app/window.rs::apply_orientation_switch` — the ONLY runtime mutation of
+     `self.orientation` and the single non-boot `fit_window_to_content` site (assign + one
+     fit on `Some(new)`, nothing on `None`), and the drain's already-classified follow-up
+     frame re-renders all three tabs in the new arrangement; Task 5 adds no `TabAction` variant — its `Pause all` button
     queues one existing `Apply(Pause)` per click-time `running_timers()` id in ascending
     persisted-creation (`ORDER BY id`) slice order — and the drain now returns the
     `repaint_required` accepted-change flag per the R18 matrix (accepted Create/Apply,
@@ -203,8 +227,11 @@ to stderr with a non-zero exit and no window.
    sends `MinInnerSize` then `InnerSize`, caches every valid viewport snapshot in
    memory per frame (`capture_geometry_snapshot`, no repaint requests) and writes the
    last one once from `eframe::App::on_exit` (stderr on failure, crash = no write);
-   `fit_window_to_content` plus the private `orientation` field is the reserved
-   Wave 5 orientation-switch hook. Operator-feedback Task 4 (2026-12-14) added the
+    `fit_window_to_content` plus the private `orientation` field was the reserved
+    Wave 5 orientation-switch hook — IMPLEMENTED in Wave 5 Task 2: the shell's
+    `apply_orientation_switch` consumes the drain's accepted switch report once per change
+    (the single non-boot fit site; Data Flow item 10 and the Window sizing rule below).
+    Operator-feedback Task 4 (2026-12-14) added the
    session-scoped History Remove/Restore: the temp table is an in-memory
    `Vec<StoredTimer>` (`app_state/history_removals.rs` child module, fields private)
    constructed EMPTY at every app open before the boot reload, never persisted and
@@ -216,7 +243,7 @@ to stderr with a non-zero exit and no window.
    `egui::Modal` confirm (`Restore <X> removed timers?`, Yes/No, backdrop/Escape
    cancel via `should_close()`, one-shot focus on No) between the info windows and
    the single drain, and its extracted `tempus_deck_app/window.rs` child holds the
-    unchanged sizing/geometry helpers; Remove closes only that timer's info session
+    sizing/geometry helpers (`apply_orientation_switch` added there by Wave 5 Task 2); Remove closes only that timer's info session
     (drafts discarded, no implicit save) and Restore never reopens it. Resize behavior
     and geometry persistence invariants were unchanged; the repaint arrangement was
     amended later by Task 5 (next paragraph).
@@ -264,8 +291,10 @@ to stderr with a non-zero exit and no window.
     boot `notify` materialization: boot now performs ZERO settings writes; the close
     matrix, interception and modal flow are unchanged.)
     Wave 5 Task 1 implemented the Settings tab UI and its dual file+SQLite persistence;
-    planned within Wave 5: applying the stored layout orientation to the whole app
-    (Task 2) and the per-timer hourly-rate behavior (Task 3).
+    Wave 5 Task 2 applied the stored layout orientation to the whole app (boot init from the
+    cached settings, one re-fit per accepted switch, per-orientation containers in all three
+    tabs, zero new style tokens); planned within Wave 5: the per-timer hourly-rate behavior
+    (Task 3).
 - `settings/` (implemented; Wave 5 Task 1) — egui-free, UI-independent unified settings
   module (never imports `app/`, owns no timer repository, reads no clock): the resolved
   `AppSettings` snapshot (segment visibility, layout orientation, exit behavior, hourly-rate
@@ -349,7 +378,8 @@ to stderr with a non-zero exit and no window.
 5. UI reads in-memory `AppState` lists every frame (immediate mode); button clicks
    queue `TabActions` that the shell drains after rendering (after the open info
    windows and, when open, the History restore modal — Task 4) in a single drain
-   returning the R18 `repaint_required` classification (Task 5). The shell then makes
+   returning the R18 `repaint_required` classification (Task 5; since Wave 5 Task 2 the same
+    `drain_actions` step then consumes an accepted `orientation_switch` — item 10). The shell then makes
    exactly two post-drain repaint requests: one immediate `ctx.request_repaint()` iff
    an accepted Create/Apply, row-moving History Remove, nonempty History Restore or a
    drained settings `UpdateSettings` (success OR failure — success changes resolved
@@ -414,6 +444,26 @@ to stderr with a non-zero exit and no window.
    hourly-defaults save reconciles the shell-owned drafts to the canonical saved values.
    `window.geometry` stays solely owned by `WindowGeometryStore` — not part of
    `AppSettings`.
+10. Layout orientation application (Wave 5 Task 2): `with_state` initializes the shell's
+    private `orientation` from the cached resolved `AppSettings` (boot-only read; `Vertical`
+    is only the no-source default) and `TabView`/`SettingsTabView` render from a read-only
+    copy of the shell field, never from the settings cache, so shell and arrangement cannot
+    disagree mid-frame. A layout radio click passes the existing 300 ms orientation gate and
+    queues `TabAction::UpdateSettings { LayoutOrientation }` (an already-selected radio queues
+    nothing); the drain persists it through the item-9 dual save and ONLY after the complete
+    save succeeds reports the value through `ActionDrain.orientation_switch`. Immediately
+    after the drain, `tempus_deck_app/window.rs::apply_orientation_switch` consumes the report
+    once: assign `self.orientation`, then call `fit_window_to_content` through the frozen hook
+    — `content_size(self.orientation, timer_counts())` → floor at the orientation base minimum
+    → monitor cap LAST (`None` sends the uncapped value once, never polled/retried) →
+    `MinInnerSize` then `InnerSize`. The drain's follow-up frame re-renders Running, History
+    AND Settings in the new arrangement (same cards, sections, order and empty labels; only
+    containers change). A failed save or no-op click reports `None`: no shell mutation, no
+    viewport command, the existing inline error row appears instead. This re-fit is the ONLY
+    non-boot/launch resize: later frames, tab switches and timer actions never auto-resize;
+    geometry capture and the clean-exit `window.geometry` write operate on whichever
+    orientation is active, and a user resize after the fit survives to the next run; launch
+    precedence stays restored-geometry-first with the unchanged vertical fallback formula.
 
 ## Boundary Rules
 
@@ -459,8 +509,8 @@ to stderr with a non-zero exit and no window.
   `app_settings_store_failure_tests.rs` for the 200-line cap) and the egui-free app-side
   `src/app/settings_session_tests.rs`, `src/app/settings_choice_controls_tests.rs`,
   `src/app/debounce/settings_tests.rs`, `src/app/action_drain/settings_tests.rs` +
-  `settings_rate_tests.rs` (the `action_drain_repaint_extra_tests.rs` nested child is the
-  file-cap split of relocated repaint tests; `settings_tab.rs` and `settings_hourly_rate.rs`
+  `settings_rate_tests.rs` + Wave 5 Task 2's cap-forced `orientation_switch_tests.rs` (4 switch-report scenarios) and the shared-fixture extraction `settings_test_helpers.rs` (all `#[path]` children of `action_drain/settings.rs`; the `action_drain_repaint_extra_tests.rs` nested child is the
+  file-cap split of relocated repaint tests; `tabs/card_lists.rs` carries exactly one egui-free inline test pinning the two empty-state label texts; `settings_tab.rs` and `settings_hourly_rate.rs`
   are untested renderers by design).
 - New items keep the Boundary Rules above: declare `mod` + `pub use` in the owning `mod.rs`,
   put validation in `domain/`/`time/` and SQL text only in `persistence/`.
@@ -517,11 +567,15 @@ to stderr with a non-zero exit and no window.
   frame constrains the target (orientation floor first, monitor cap LAST — cap wins,
   read `input.viewport().monitor_size`, no retry on `None`) and sends
   `ViewportCommand::MinInnerSize` then `InnerSize`; later frames, tab switches and
-  timer actions never auto-resize, so user resizes survive to the next run. The
-   reusable `fit_window_to_content` + `orientation` field is the Wave 5
-   orientation-switch hook (both mode formulas and guards exist and are tested; both
-   `LayoutOrientation` values are selectable/persisted since Wave 5 Task 1 while the
-   shell's private orientation stays `Vertical` — the whole-app application is Task 2).
+  timer actions never auto-resize, so user resizes survive to the next run; the sole non-boot/launch resize is the implemented Wave 5 Task 2 orientation re-fit. The
+   reusable `fit_window_to_content` + `orientation` field is now the APPLIED Wave 5
+   orientation switch — implemented (both mode formulas and guards are frozen and tested; both
+   `LayoutOrientation` values are selectable/persisted since Wave 5 Task 1; the
+   shell `orientation` boots from the cached `AppSettings` and one accepted drained
+   `LayoutOrientation` save assigns it and calls `fit_window_to_content` EXACTLY ONCE via
+   `tempus_deck_app/window.rs::apply_orientation_switch` (monitor cap-last, `None` uncapped,
+   never retried — reused frozen); failed saves and no-op radio clicks fit nothing; geometry
+   persistence and the restore-first launch precedence are unchanged).
 - No per-frame DB reads: repositories are queried only at boot and on `reload_from_db()`
   after state changes or error recovery; frames read in-memory lists only. Settings follow
   the same rule through `AppSettingsStore`: reads are boot-only (the cached snapshot serves

@@ -5,7 +5,8 @@ Wave 3 info window and the 20261214 operator-feedback batch (window sizing §10,
 card restyle §§4/11/12, History Remove/Restore §13 with amendments to §§3–5/7/8/11,
 and Task 5 `Pause all` + the full Q1 repaint fix — §6 replaced outright, §§3/5/7/8/9
 amended), the Wave 4 dialogs (§14/§15) and Wave 5 Task 1 (Settings tab §16 with
-amendments to §§2/3/5/6/7/8/11/15).
+amendments to §§2/3/5/6/7/8/11/15) and Wave 5 Task 2 (whole-app layout orientation — the §10
+orientation-switch rule implemented, with amendments to §§3/4/7/16; zero new style tokens).
 
 ## 1. Purpose
 
@@ -39,8 +40,10 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   labels single-sourced from `Tab::label()` — never duplicate label strings.
 - Render the selector row OUTSIDE any scroll region so it stays reachable on long lists.
 - Tab content shape: optional creation controls (Running: the initial-time input row
-  above the `New timer` + `Pause all` action row — 20261214 Task 5), then a vertical
-  `egui::ScrollArea` list. No inner tab
+  above the `New timer` + `Pause all` action row — 20261214 Task 5), then an orientation-dispatched
+  card container (Wave 5 Task 2): `Vertical` keeps the vertical
+  `egui::ScrollArea` list, `Horizontal` renders the SAME cards in ONE non-wrapped row inside
+  `ScrollArea::both` (§10). No inner tab
   headings: the selector row is the sole tab title (20261214 Task 3). Keep creation
   controls outside the scroll region; put only the dynamic rows inside.
 - **Initial-time (backdating) input (Wave 3 Task 1):** on Running only, one
@@ -65,7 +68,7 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   Pause-all control. Narrow windows may wrap the row; no custom breakpoint or fixed
   button width.
 - **Settings tab structure (Wave 5 Task 1, spec R1/R7):** the Settings selector renders
-  ONE vertical `egui::ScrollArea` (the selector row stays OUTSIDE — `tabs.rs`'s job) with
+  in the Vertical arrangement ONE vertical `egui::ScrollArea` — Horizontal (Wave 5 Task 2, DT2-1) lays the SAME sections out as ONE `horizontal_wrapped` row of self-contained vertical section columns inside `ScrollArea::both`, each at least `CARD_WIDTH_TARGET` wide, About right-most/last, the error column only while an error is present (§10) — (the selector row stays OUTSIDE — `tabs.rs`'s job) with
   the FIXED section order `Time display` → `Layout` → `Exit behavior` → `Hourly rate` →
   inline error row (only when present) → `About` ALWAYS last, sections separated by
   `style::SETTINGS_SECTION_SPACING` (12). Every section opens with a strong default-Body
@@ -82,7 +85,9 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   `TempusDeck v<version>` built from `env!("CARGO_PKG_VERSION")` (the crate's only
   occurrence; no hard-coded version, no editor/button/link).
 - Wave 5 layout switching must re-render the same content in a different arrangement,
-  not fork it into separate tab implementations.
+  not fork it into separate tab implementations (implemented exactly this way in Wave 5 Task 2:
+  the `tabs/card_lists.rs` container dispatch and the `settings_tab.rs` DT2-1 dispatch reuse
+  the identical cards, sections, order, empty labels, gates and actions in both orientations).
 - **Stable running-list order:** the Running tab renders ONE list = running ∪
   paused, ordered by persisted creation id descending
   (`AppState::active_timers_newest_first()`). No running/paused group headings or
@@ -102,8 +107,9 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   temporarily hidden; no second heading and no removed-count label.
 - **Real examples:** `src/app/tabs.rs` — `Tab::label` (single-sourced labels),
   `TabView::show` + `show_selector_row` (selector outside the scroll region),
-  `render_running_tab` / `render_history_tab` (creation controls → `ScrollArea` for
-  Running; conditional `show_restore_controls` row → `ScrollArea` for History),
+  `render_running_tab` / `render_history_tab` (creation controls → the orientation-dispatched
+  card container for Running; conditional `show_restore_controls` row → the container for
+  History — `tabs/card_lists.rs`, Wave 5 Task 2),
   `show_creation_controls` / `show_running_action_row` / `show_new_timer_button`,
   `src/app/pause_all_button.rs` and `src/app/initial_time_input.rs`
   (the initial-time row and the Task 5 action row).
@@ -154,7 +160,8 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   `render_timestamps`, `render_info_button` / `render_remove_button` /
   `render_bottom_actions` (the Stopped Info+Remove row),
   `action_glyph` / `action_label` / `lifecycle_button`;
-  `src/app/tabs.rs::render_cards` builds one card per stored timer.
+  `src/app/tabs/card_lists.rs::render_cards` (child module of the Wave 5 Task 2 container
+   split) builds one card per stored timer in BOTH orientations — only the container differs.
 
 ## 5. Debounce (`DebounceClock`)
 
@@ -296,7 +303,8 @@ predicate is permitted.
   currently open info windows (same frame `now`) → History restore modal, only while
   open (20261214 Task 4, §13) → crash-recovery modal, only while its one-shot boot
   state is open (Wave 4 Task 2, §14) → exit confirmation modal, only while open and
-  last/topmost (Wave 4 Task 3, §15) → one action drain returning `repaint_required`
+  last/topmost (Wave 4 Task 3, §15) → one action drain returning `repaint_required` → its `orientation_switch` report consumed once by
+   `apply_orientation_switch` (Wave 5 Task 2, the single non-boot fit, §10)
   → post-drain checkpoint scheduling `save_checkpoint_after_drain(display now)`,
   skipped while the crash prompt is open → one immediate `ctx.request_repaint()` iff
   the drain returned `repaint_required` → running-only 250 ms cadence (20261214 Task 5, §6)
@@ -493,7 +501,8 @@ value below is a spec-pinned acceptance number, not local tuning.
   calls the content fit; the fallback path calls `fit_window_to_content`.
   Each pass sends `ViewportCommand::MinInnerSize(effective_minimum)` first,
   then `ViewportCommand::InnerSize(target)`. Later frames, tab switches and
-  create/pause/resume/stop actions never auto-resize — user resizes are kept.
+  create/pause/resume/stop actions never auto-resize — user resizes are kept; the sole
+  non-boot/launch resize is the accepted orientation-switch re-fit (below).
 - **Floor then cap order:** size from the LARGER list (N = max(active,
   stopped)) → floor at the orientation base minimum → cap by the monitor LAST
   (the cap wins over the floor, even on a screen below the normal minimum);
@@ -527,13 +536,27 @@ value below is a spec-pinned acceptance number, not local tuning.
   `eframe::App::on_exit` (eframe 0.31.1 signature
   `fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>)`) writes that
   cached snapshot once; no snapshot means no write.
-- **Wave 5 hook:** `fit_window_to_content` (orientation-dispatched) plus the
-  shell's private `orientation: WindowOrientation` field (since Wave 5 Task 1 the
-  type IS `settings::LayoutOrientation` — re-exported under the old name, both
-  variants now real; the shell's field still stays `Vertical`: the Settings radio
-  persists the value only, it does NOT rearrange the app in Task 1) are
-  the reserved orientation-switch path; Wave 5 Task 2 sets the orientation before
-  calling the reusable fit.
+- **Orientation switch (Wave 5 — IMPLEMENTED in Task 2):** `fit_window_to_content`
+  (orientation-dispatched) plus the shell's private `orientation: WindowOrientation` field
+  (the type IS `settings::LayoutOrientation`, re-exported under the old name since Task 1)
+  is the APPLIED orientation-switch path: `with_state` seeds the shell field from the cached
+  resolved `AppSettings` (boot-only; `Vertical` is only the no-source default), and an
+  accepted `SettingsUpdate::LayoutOrientation` save (complete dual persistence, §16) is
+  reported through `ActionDrain.orientation_switch` and consumed exactly once, right after
+  the drain, by `tempus_deck_app/window.rs::apply_orientation_switch`: assign the shell
+  field, then fit through the unchanged hook (`content_size` → floor at the orientation base
+  minimum → monitor cap LAST, monitor `None` = uncapped single send never polled/retried →
+  `MinInnerSize` then `InnerSize`). The drain's follow-up frame re-renders Running, History
+  AND Settings in the new arrangement: card containers dispatch in `tabs/card_lists.rs`
+  (`Vertical` = the unchanged stacked `ScrollArea::vertical`; `Horizontal` = ONE non-wrapped
+  card row inside `ScrollArea::both`, matching the frozen `row_width`/`horizontal_content_size`
+  basis; empty-state labels stay inside the scroll area and creation/action/Restore rows
+  outside every container) and Settings follows the DT2-1 column dispatch (§3) — identical
+  content, order, labels and gates, zero new `style.rs` tokens, no per-orientation fork. A
+  failed save or a no-op click on the already-selected radio reports `None`: no assignment,
+  no fit, the existing inline error row appears instead. This re-fit is the ONLY
+  non-boot/launch resize; geometry persistence and the restore-first launch precedence are
+  unchanged.
 - **Derived `style.rs` constants (pinned by spec R15, aliases only — never
   independently tuned):** `WINDOW_VERTICAL_CHROME` 184, `EMPTY_LIST_WIDTH`
   520, `VERTICAL_MIN_WINDOW_WIDTH` 520, `HORIZONTAL_MIN_WINDOW_HEIGHT` 208.
@@ -542,9 +565,10 @@ value below is a spec-pinned acceptance number, not local tuning.
   `src/app/window_sizing.rs` + `src/app/window_sizing_tests.rs` (formulas,
   minima, floor/cap);   `src/main.rs::boot_app_state` / `initial_window_size`;
   `src/app/tempus_deck_app/window.rs::apply_initial_window_size_once` /
-  `apply_restored_size_once` / `fit_window_to_content` /
-  `capture_geometry_snapshot` (extracted to the shell's private `window` child module by
-  the 20261214 Task 4 file-cap split, behavior unchanged) and
+  `apply_restored_size_once` / `fit_window_to_content` / `apply_orientation_switch` /
+  `capture_geometry_snapshot` (`window.rs` was extracted behavior-unchanged by the 20261214
+  Task 4 file-cap split; Wave 5 Task 2 then added `apply_orientation_switch` as the single
+  non-boot fit consumer) and
   `src/app/tempus_deck_app.rs::on_exit`.
 
 ## 11. Style policy (`style.rs`)
@@ -898,8 +922,9 @@ this section pins the mechanism.
   toggle can always restore the hidden segment — and in the domain through
   `SegmentVisibility::new` re-validating every accepted click (`TimeError::BothSegmentsHidden`
   is unrepresentable) plus the strict storage codec, so a both-hidden/MM-only persisted
-  value cannot decode. Layout radios persist the value only in Task 1 (whole-app switch is
-  Task 2). The exit radios are the four Wave 4 options (default Notify); selecting one
+  value cannot decode. Layout radios persist the value AND apply it since Wave 5 Task 2 (an accepted save
+  switches the shell orientation and re-fits the window exactly once, §10; a failed save
+  rearranges nothing). The exit radios are the four Wave 4 options (default Notify); selecting one
   takes effect through the existing close flow once the save drains. The hourly-rate
   editors are shown only while the mode is enabled; their stored values/drafts survive
   mode hide/show; nothing here touches per-timer rates (Task 3).
