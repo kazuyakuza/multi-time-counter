@@ -4,6 +4,7 @@
 use super::pause_all_test_helpers::*;
 use super::*;
 use crate::domain::{EventKind, TimerState, UnixSeconds};
+use crate::persistence::StoredTimer;
 
 #[test]
 fn pause_all_batch_pauses_only_running_and_persists_each_pause() {
@@ -32,6 +33,7 @@ fn pause_all_batch_pauses_only_running_and_persists_each_pause() {
         history_restore_dialog: &mut dialog,
         settings_session: &mut settings_session,
         exit_behavior: &mut exit_behavior_copy,
+        orientation_switch: None,
     };
     let repaint_required = drain.drain(actions);
     assert!(repaint_required);
@@ -74,6 +76,7 @@ fn empty_pause_all_batch_is_noop() {
         history_restore_dialog: &mut dialog,
         settings_session: &mut settings_session,
         exit_behavior: &mut exit_behavior_copy,
+        orientation_switch: None,
     };
     let repaint_required = drain.drain(Vec::new());
     assert!(!repaint_required);
@@ -97,6 +100,7 @@ fn empty_pause_all_batch_is_noop() {
         history_restore_dialog: &mut fresh_dialog,
         settings_session: &mut fresh_settings,
         exit_behavior: &mut fresh_exit_behavior,
+        orientation_switch: None,
     };
     assert!(!fresh_drain.drain(Vec::new()));
     assert!(active_ids(&fresh_state).is_empty());
@@ -119,6 +123,7 @@ fn stale_pause_after_stop_reloads_and_batch_continues() {
         history_restore_dialog: &mut dialog,
         settings_session: &mut settings_session,
         exit_behavior: &mut exit_behavior_copy,
+        orientation_switch: None,
     };
     let repaint_required = drain.drain(vec![
         TabAction::Apply {

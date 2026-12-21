@@ -15,7 +15,11 @@ use super::initial_time_draft::InitialTimeDraft;
 use super::settings_session::SettingsSession;
 use super::tabs::TabAction;
 use crate::domain::{OffsetSegments, TimerAction};
-use crate::persistence::{StoredTimer, TimerDetailsUpdate, TimerTransition, TimerUpdateError};
+use crate::persistence::{TimerDetailsUpdate, TimerTransition};
+
+use super::window_sizing::WindowOrientation;
+
+mod info_sync;
 
 mod settings;
 
@@ -27,6 +31,9 @@ pub struct ActionDrain<'a> {
     pub history_restore_dialog: &'a mut HistoryRestoreDialogState,
     pub settings_session: &'a mut SettingsSession,
     pub exit_behavior: &'a mut ExitBehavior,
+    /// Accepted `SettingsUpdate::LayoutOrientation` reported to the shell;
+    /// `Some(new)` only after the complete dual save succeeds, else `None`.
+    pub orientation_switch: Option<WindowOrientation>,
 }
 
 impl ActionDrain<'_> {
@@ -142,36 +149,6 @@ impl ActionDrain<'_> {
         let _ = self.app_state.restore_removed_history_timers();
         self.synchronize_info_windows();
         repaint_required
-    }
-
-    /// Common error path: one defensive reload attempt, outcome ignored
-    /// (no logging dependency — established Wave 2 policy, R15).
-    fn reload_on_error(&mut self, outcome: &Result<(), TimerUpdateError>) {
-        if outcome.is_err() {
-            let _ = self.app_state.reload_from_db();
-        }
-    }
-
-    /// Snapshot synchronization (R13/R18): replaces only open sessions'
-    /// presentation snapshots from the reloaded in-memory lists (active ∪
-    /// stopped) and closes sessions whose id is genuinely absent. Unaffected
-    /// timers are never cloned. Dirty drafts and save errors survive; only a
-    /// successful save reconciles drafts (R15).
-    fn synchronize_info_windows(&mut self) {
-        let active = self.app_state.active_timers_newest_first();
-        let stopped = self.app_state.stopped_timers();
-        let stored_timers: Vec<&StoredTimer> = active.iter().chain(stopped.iter()).collect();
-        let present_ids: Vec<i64> = stored_timers
-            .iter()
-            .map(|stored_timer| stored_timer.id())
-            .collect();
-        for stored_timer in stored_timers {
-            if self.info_windows.is_open(stored_timer.id()) {
-                self.info_windows
-                    .refresh_snapshot(stored_timer.id(), stored_timer.timer().clone());
-            }
-        }
-        self.info_windows.close_absent(&present_ids);
     }
 }
 

@@ -8,7 +8,7 @@ use crate::time::SegmentVisibility;
 
 use super::super::pause_all_test_helpers::local_state;
 use super::super::*;
-use super::settings_tests::{rate_snapshot, rated_state};
+use super::settings_test_helpers::{rate_snapshot, rated_state};
 use super::*;
 
 #[test]
@@ -28,6 +28,7 @@ fn hourly_defaults_success_reconciles_only_defaults_drafts() {
         history_restore_dialog: &mut dialog,
         settings_session: &mut session,
         exit_behavior: &mut exit_copy,
+        orientation_switch: None,
     };
     assert!(drain.drain(vec![TabAction::UpdateSettings {
         update: SettingsUpdate::HourlyRateMode(true)
@@ -66,6 +67,7 @@ fn hourly_mode_toggle_preserves_existing_timer_rates() {
         history_restore_dialog: &mut dialog,
         settings_session: &mut session,
         exit_behavior: &mut exit_copy,
+        orientation_switch: None,
     };
     for enabled in [true, false] {
         assert!(drain.drain(vec![TabAction::UpdateSettings {
@@ -90,6 +92,7 @@ fn settings_actions_are_granular_in_queue_order() {
         history_restore_dialog: &mut dialog,
         settings_session: &mut session,
         exit_behavior: &mut exit_copy,
+        orientation_switch: None,
     };
     assert!(drain.drain(vec![
         TabAction::UpdateSettings {

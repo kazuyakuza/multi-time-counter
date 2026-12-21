@@ -19,6 +19,7 @@ fn open_info_never_requires_repaint() {
         history_restore_dialog: &mut dialog,
         settings_session: &mut settings_session,
         exit_behavior: &mut exit_behavior_copy,
+        orientation_switch: None,
     };
     assert!(!drain.drain(vec![TabAction::OpenInfo { timer_id }]));
     assert!(drain.info_windows.is_open(timer_id));
@@ -45,6 +46,7 @@ fn save_details_never_requires_repaint() {
         history_restore_dialog: &mut dialog,
         settings_session: &mut settings_session,
         exit_behavior: &mut exit_behavior_copy,
+        orientation_switch: None,
     };
     assert!(!drain.drain(vec![TabAction::SaveTimerDetails {
         update: local_details_update(timer_id, "Renamed")
@@ -76,6 +78,7 @@ fn open_restore_dialog_never_requires_repaint() {
         history_restore_dialog: &mut dialog,
         settings_session: &mut settings_session,
         exit_behavior: &mut exit_behavior_copy,
+        orientation_switch: None,
     };
     assert!(drain.drain(vec![TabAction::RemoveHistoryTimer { timer_id }]));
     assert!(!drain.drain(vec![TabAction::OpenHistoryRestoreDialog]));
@@ -94,6 +97,7 @@ fn open_restore_dialog_never_requires_repaint() {
         history_restore_dialog: &mut fresh_dialog,
         settings_session: &mut fresh_settings,
         exit_behavior: &mut fresh_exit_behavior,
+        orientation_switch: None,
     };
     assert!(!fresh_drain.drain(vec![TabAction::OpenHistoryRestoreDialog]));
     assert!(!fresh_drain.history_restore_dialog.is_open());
@@ -115,6 +119,7 @@ fn empty_and_mixed_drains_combine_acceptance() {
         history_restore_dialog: &mut dialog,
         settings_session: &mut settings_session,
         exit_behavior: &mut exit_behavior_copy,
+        orientation_switch: None,
     };
     assert!(!drain.drain(Vec::new()));
     assert!(!drain.drain(vec![

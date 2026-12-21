@@ -8,7 +8,7 @@ use eframe::egui;
 use super::TempusDeckApp;
 use crate::app::window_geometry::WindowGeometry;
 use crate::app::window_sizing::{
-    constrain_size, content_size, minimum_size, SizeConstraints, TimerCounts,
+    constrain_size, content_size, minimum_size, SizeConstraints, TimerCounts, WindowOrientation,
 };
 
 impl TempusDeckApp {
@@ -37,6 +37,20 @@ impl TempusDeckApp {
             self.current_constraints(ctx),
         );
         self.send_constrained_size(ctx, target);
+    }
+
+    /// Task 2 (spec R2): the ONLY runtime mutation of the shell orientation
+    /// and the single non-boot fit site — consume the drain's accepted
+    /// orientation-switch report once, then fit through the frozen hook.
+    pub(super) fn apply_orientation_switch(
+        &mut self,
+        ctx: &egui::Context,
+        switch: Option<WindowOrientation>,
+    ) {
+        if let Some(orientation) = switch {
+            self.orientation = orientation;
+            self.fit_window_to_content(ctx);
+        }
     }
 
     fn current_constraints(&self, ctx: &egui::Context) -> SizeConstraints {

@@ -30,6 +30,7 @@ fn accepted_create_and_apply_require_repaint() {
         history_restore_dialog: &mut dialog,
         settings_session: &mut settings_session,
         exit_behavior: &mut exit_behavior_copy,
+        orientation_switch: None,
     };
     assert!(drain.drain(vec![TabAction::CreateTimer {
         initial_segments: segments
@@ -56,6 +57,7 @@ fn rejected_create_and_stale_apply_do_not_require_repaint() {
         history_restore_dialog: &mut dialog,
         settings_session: &mut settings_session,
         exit_behavior: &mut exit_behavior_copy,
+        orientation_switch: None,
     };
     let invalid_segments = OffsetSegments {
         hours: 0,
@@ -91,6 +93,7 @@ fn remove_and_restore_report_actual_acceptance() {
         history_restore_dialog: &mut dialog,
         settings_session: &mut settings_session,
         exit_behavior: &mut exit_behavior_copy,
+        orientation_switch: None,
     };
     assert!(drain.drain(vec![TabAction::RemoveHistoryTimer { timer_id: first_id }]));
     assert!(!drain.drain(vec![TabAction::RemoveHistoryTimer { timer_id: first_id }]));

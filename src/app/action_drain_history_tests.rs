@@ -26,6 +26,7 @@ fn remove_action_closes_removed_info_window_only() {
         history_restore_dialog: &mut dialog,
         settings_session: &mut settings_session,
         exit_behavior: &mut exit_behavior_copy,
+        orientation_switch: None,
     };
     drain.drain(vec![TabAction::RemoveHistoryTimer {
         timer_id: removed_id,
@@ -59,6 +60,7 @@ fn dialog_confirm_restores_and_closes() {
         history_restore_dialog: &mut dialog,
         settings_session: &mut settings_session,
         exit_behavior: &mut exit_behavior_copy,
+        orientation_switch: None,
     };
     drain.drain(vec![
         TabAction::RemoveHistoryTimer {
@@ -94,6 +96,7 @@ fn dialog_cancel_keeps_temp_and_reopen_count() {
         history_restore_dialog: &mut dialog,
         settings_session: &mut settings_session,
         exit_behavior: &mut exit_behavior_copy,
+        orientation_switch: None,
     };
     drain.drain(vec![
         TabAction::RemoveHistoryTimer {
@@ -129,6 +132,7 @@ fn open_dialog_with_empty_temp_is_noop() {
         history_restore_dialog: &mut dialog,
         settings_session: &mut settings_session,
         exit_behavior: &mut exit_behavior_copy,
+        orientation_switch: None,
     };
     drain.drain(vec![TabAction::OpenHistoryRestoreDialog]);
     assert!(!drain.history_restore_dialog.is_open());

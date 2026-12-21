@@ -5,6 +5,7 @@
 use super::pause_all_test_helpers::*;
 use super::*;
 use crate::domain::{EventKind, TimerState, UnixSeconds};
+use crate::persistence::StoredTimer;
 
 #[test]
 fn stop_all_batch_stops_only_running_and_persists_each_stop() {
@@ -37,6 +38,7 @@ fn stop_all_batch_stops_only_running_and_persists_each_stop() {
         history_restore_dialog: &mut dialog,
         settings_session: &mut settings_session,
         exit_behavior: &mut exit_behavior_copy,
+        orientation_switch: None,
     };
     assert!(drain.drain(actions));
     assert!(running_ids(&state).is_empty());
@@ -76,6 +78,7 @@ fn stale_stop_batch_rolls_back_and_continues() {
         history_restore_dialog: &mut dialog,
         settings_session: &mut settings_session,
         exit_behavior: &mut exit_behavior_copy,
+        orientation_switch: None,
     };
     let actions = vec![
         TabAction::Apply {

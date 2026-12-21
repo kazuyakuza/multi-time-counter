@@ -3,6 +3,7 @@
 
 use crate::settings::{SettingsError, SettingsUpdate};
 
+use super::super::window_sizing::WindowOrientation;
 use super::ActionDrain;
 
 impl ActionDrain<'_> {
@@ -10,9 +11,15 @@ impl ActionDrain<'_> {
     /// changes resolved state, failure changes the inline error row.
     pub(super) fn drain_settings_update(&mut self, update: SettingsUpdate) -> bool {
         let updates_defaults = matches!(update, SettingsUpdate::HourlyRateDefaults(_));
+        let orientation_update = orientation_update_of(&update);
         let outcome = self.app_state.update_settings(update);
         match outcome {
-            Ok(()) => self.handle_settings_success(updates_defaults),
+            Ok(()) => {
+                self.handle_settings_success(updates_defaults);
+                if orientation_update.is_some() {
+                    self.orientation_switch = orientation_update;
+                }
+            }
             Err(error) => self.handle_settings_failure(error),
         }
         true
@@ -32,6 +39,15 @@ impl ActionDrain<'_> {
     }
 }
 
+/// The orientation carried by a layout update; reported to the shell only
+/// after the full dual save succeeds.
+fn orientation_update_of(update: &SettingsUpdate) -> Option<WindowOrientation> {
+    match update {
+        SettingsUpdate::LayoutOrientation(orientation) => Some(*orientation),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 #[path = "settings_tests.rs"]
 mod settings_tests;
@@ -39,3 +55,11 @@ mod settings_tests;
 #[cfg(test)]
 #[path = "settings_rate_tests.rs"]
 mod rate_tests;
+
+#[cfg(test)]
+#[path = "settings_test_helpers.rs"]
+mod settings_test_helpers;
+
+#[cfg(test)]
+#[path = "orientation_switch_tests.rs"]
+mod orientation_switch_tests;
