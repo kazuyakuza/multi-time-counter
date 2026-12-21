@@ -504,7 +504,7 @@ predicate is permitted.
    `src/settings/layout_orientation_tests.rs` (2), `src/settings/exit_behavior_tests.rs`
    (2 moved codec scenarios), `src/settings/hourly_rate_defaults_tests.rs` (8),
    `src/settings/settings_codec_tests.rs` (4), `src/settings/portable_settings_tests.rs`
-   (10 real-file tests in unique gitignored `target/settings-tests/` dirs via the test-only
+   (10 real-file tests in unique gitignored `target/settings-tests/` dirs, each cleared best-effort at creation against PID-reuse leftovers — Wave 5 Task 4, via the test-only
    `src/settings/test_helpers.rs`) and the store files `src/settings/app_settings_store_tests.rs`
    (7) + `src/settings/app_settings_store_failure_tests.rs` (5, `PRAGMA query_only` /
    directory-as-path failure injection) — all declared `#[path]` from their production

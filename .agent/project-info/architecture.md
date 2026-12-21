@@ -8,7 +8,10 @@
 > tabs, implemented and tested; Wave 5 Task 3 complete — the per-timer hourly rate
 > captured at creation: mode OFF or unchecked stores no rate, the rate is immutable
 > after start, and rated timers carry a live rate/total row on the card, implemented
-> and container-tested):** the timer
+> and container-tested, Wave 5 Task 4 complete — the settings invariants audited and
+> locked by existing tests (never-both-hidden, rate immutability, mode-toggle rate
+> preservation), the portable-test fixture hygiene fixed, and the architecture/structure
+> docs audited):** the timer
 > domain model, time helpers, SQLite persistence
 > core and the `app/` egui shell are implemented and unit-tested — shell, three tabs
 > (Running / History / Settings — Settings is the real tab since Wave 5 Task 1), timer
@@ -348,7 +351,9 @@ to stderr with a non-zero exit and no window.
   Settings tab as one inline error row). Segment-visibility validation stays in `time/`;
   `LayoutOrientation` is the shared orientation (`window_sizing` re-exports it as
   `WindowOrientation`). Egui-free tests live under `src/settings/*_tests.rs` over real
-  in-memory SQLite and real files in unique `target/settings-tests/` directories.
+  in-memory SQLite and real files in unique `target/settings-tests/` directories (each
+  directory is cleared best-effort at creation — stale-fixture self-healing against PID
+  reuse across container runs, Wave 5 Task 4).
 
 ## Data Flow
 
@@ -542,7 +547,16 @@ to stderr with a non-zero exit and no window.
   data, and an unrated timer carries no rate content anywhere (container evidence:
   `app_state_creation_tests`, `creation_rate_draft_tests`, `action_drain_creation_tests`,
   `card_rate_row_tests`, `action_drain/settings_rate_tests` + the untouched
-  domain/persistence round-trip suites); operator GUI confirmation stays PENDING
+  domain/persistence round-trip suites). Wave 5 Task 4 audit cites the exact invariant
+  tests — never-both-hidden: the `segment_visibility.rs` inline tests,
+  `settings_codec_tests.rs::segment_codec_round_trips_every_valid_state_and_rejects_both_hidden`
+  and `settings_choice_controls_tests.rs::segment_toggle_enabled_matrix_never_allows_both_hidden`;
+  rate immutability: `timer_editability_tests.rs::rename_and_comment_leave_rate_timezone_and_events_untouched_while_running`
+  plus the `timer_transitions.rs` full-lifecycle rate assertion,
+  `persistence/tests/timer_details_update_tests.rs` (name/comment-only writes) and
+  `app_state_creation_tests.rs`; mode-toggle preservation:
+  `action_drain/settings_rate_tests.rs::hourly_mode_toggle_preserves_existing_timer_rates`
+  and `::mode_toggle_never_touches_the_creation_draft`; operator GUI confirmation stays PENDING
   (OP-T3-1..5).
 
 ## Working Notes for AI Agents
