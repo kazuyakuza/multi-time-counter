@@ -40,7 +40,7 @@
   the user, not persisted layouts).
 - Wave 2 modules must already support this switch; complete and verify it here.
 
-### Task 3: Hourly rate mode (per-timer behavior)
+### Task 3: Hourly rate mode (per-timer behavior) [DONE]
 
 - Mode is an app setting, OFF by default; when enabled, a default symbol and
   default hourly rate are configured in settings (generic money symbol, not a
