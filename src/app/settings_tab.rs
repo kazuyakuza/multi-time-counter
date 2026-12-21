@@ -1,5 +1,8 @@
-//! The Settings tab: one vertical ScrollArea with a fixed section order and
-//! the read-only About line last. The tab selector stays outside (in `tabs.rs`).
+//! The Settings tab: the vertical Task 1 form is byte-identical; the horizontal
+//! arrangement is one `horizontal_wrapped` row of self-contained vertical
+//! section columns inside `ScrollArea::both` (DT2-1). The fixed section order
+//! and read-only About line last hold in both orientations. The tab selector
+//! stays outside (in `tabs.rs`).
 
 use eframe::egui;
 
@@ -10,9 +13,11 @@ use super::settings_hourly_rate::SettingsHourlyRateView;
 use super::settings_session::SettingsSession;
 use super::style;
 use super::tabs::TabAction;
+use super::window_sizing::WindowOrientation;
 
 pub struct SettingsTabView<'a> {
     pub app_state: &'a AppState,
+    pub orientation: WindowOrientation,
     pub session: &'a mut SettingsSession,
     pub debounce: &'a mut DebounceClock,
     pub actions: &'a mut Vec<TabAction>,
@@ -20,6 +25,14 @@ pub struct SettingsTabView<'a> {
 
 impl SettingsTabView<'_> {
     pub fn show(&mut self, ui: &mut egui::Ui) {
+        match self.orientation {
+            WindowOrientation::Vertical => self.show_vertical_form(ui),
+            WindowOrientation::Horizontal => self.show_horizontal_form(ui),
+        }
+    }
+
+    /// Task 1 vertical form, byte-identical (DT2-1).
+    fn show_vertical_form(&mut self, ui: &mut egui::Ui) {
         egui::ScrollArea::vertical().show(ui, |scroll| {
             self.render_time_display_section(scroll);
             scroll.add_space(style::SETTINGS_SECTION_SPACING);
@@ -31,6 +44,54 @@ impl SettingsTabView<'_> {
             self.render_error_row_if_present(scroll);
             scroll.add_space(style::SETTINGS_SECTION_SPACING);
             self.render_about_section(scroll);
+        });
+    }
+
+    /// DT2-1 horizontal arrangement: ONE horizontal_wrapped row of
+    /// self-contained vertical section columns inside `ScrollArea::both`,
+    /// fixed reading order = Task 1 R1 top-to-bottom, About right-most/last.
+    /// Every column is at least CARD_WIDTH_TARGET wide (frozen token reuse,
+    /// no new token); the row wraps when columns exceed the width.
+    fn show_horizontal_form(&mut self, ui: &mut egui::Ui) {
+        egui::ScrollArea::both().show(ui, |scroll| {
+            scroll.horizontal_wrapped(|row| {
+                self.show_horizontal_columns(row);
+            });
+        });
+    }
+
+    /// The six DT2-1 columns at nesting depth ≤ 2 (max-depth rule).
+    fn show_horizontal_columns(&mut self, row: &mut egui::Ui) {
+        row.vertical(|column| {
+            column.set_min_width(style::CARD_WIDTH_TARGET);
+            self.render_time_display_section(column);
+        });
+        row.vertical(|column| {
+            column.set_min_width(style::CARD_WIDTH_TARGET);
+            self.render_layout_section(column);
+        });
+        row.vertical(|column| {
+            column.set_min_width(style::CARD_WIDTH_TARGET);
+            self.render_exit_behavior_section(column);
+        });
+        row.vertical(|column| {
+            column.set_min_width(style::CARD_WIDTH_TARGET);
+            self.render_hourly_rate_section(column);
+        });
+        self.render_horizontal_error_column(row);
+        row.vertical(|column| {
+            column.set_min_width(style::CARD_WIDTH_TARGET);
+            self.render_about_section(column);
+        });
+    }
+
+    fn render_horizontal_error_column(&mut self, row: &mut egui::Ui) {
+        if self.session.error().is_none() {
+            return;
+        }
+        row.vertical(|column| {
+            column.set_min_width(style::CARD_WIDTH_TARGET);
+            self.render_error_row_if_present(column);
         });
     }
 

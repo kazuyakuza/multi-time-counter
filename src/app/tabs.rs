@@ -2,8 +2,11 @@
 //! three tab contents — Running lists running+paused timers as cards, History
 //! lists stopped cards with session-only Remove and a conditional Restore row,
 //! Settings renders the Settings tab (`SettingsTabView`). The Running tab hosts the initial-time input
-//! row above the `New timer` + `Pause all` action row (Task 5). Layout switching
-//! reuses this content in Wave 5.
+//! row above the `New timer` + `Pause all` action row (Task 5). Card-list containers live in the
+//! private `card_lists` child and are dispatched per orientation (Task 2 R4); selector, creation,
+//! action and Restore rows stay outside every scroll container.
+
+mod card_lists;
 
 use eframe::egui;
 
@@ -15,9 +18,8 @@ use super::pause_all_button::PauseAllButton;
 use super::settings_session::SettingsSession;
 use super::settings_tab::SettingsTabView;
 use super::style;
-use super::timer_card::TimerCard;
+use super::window_sizing::WindowOrientation;
 use crate::domain::UnixSeconds;
-use crate::persistence::StoredTimer;
 
 pub(crate) use super::tab_action::TabAction;
 
@@ -44,6 +46,7 @@ impl Tab {
 pub struct TabView<'a> {
     pub app_state: &'a AppState,
     pub selected: &'a mut Tab,
+    pub orientation: WindowOrientation,
     pub now: UnixSeconds,
     pub debounce: &'a mut DebounceClock,
     pub initial_time_draft: &'a mut InitialTimeDraft,
@@ -74,9 +77,7 @@ impl<'a> TabView<'a> {
 
     fn render_running_tab(&mut self, ui: &mut egui::Ui) {
         self.show_creation_controls(ui);
-        egui::ScrollArea::vertical().show(ui, |scroll_ui| {
-            self.render_active_cards(scroll_ui);
-        });
+        self.show_active_card_list(ui);
     }
 
     /// Creation gate is checked once per frame and drives the three segment
@@ -118,36 +119,9 @@ impl<'a> TabView<'a> {
         }
     }
 
-    fn render_active_cards(&mut self, scroll_ui: &mut egui::Ui) {
-        if self.app_state.active_timers_newest_first().is_empty() {
-            scroll_ui.label("No active timers.");
-            return;
-        }
-        self.render_cards(scroll_ui, self.app_state.active_timers_newest_first());
-    }
-
-    fn render_cards(&mut self, scroll_ui: &mut egui::Ui, stored_timers: &'a [StoredTimer]) {
-        for stored_timer in stored_timers {
-            let mut card = TimerCard {
-                stored_timer,
-                now: self.now,
-                segment_visibility: self.app_state.settings().segment_visibility(),
-                debounce: &mut *self.debounce,
-                actions: &mut *self.actions,
-            };
-            card.show(scroll_ui);
-        }
-    }
-
     fn render_history_tab(&mut self, ui: &mut egui::Ui) {
         self.show_restore_controls(ui);
-        egui::ScrollArea::vertical().show(ui, |scroll_ui| {
-            if self.app_state.stopped_timers().is_empty() {
-                scroll_ui.label("No stopped timers.");
-                return;
-            }
-            self.render_cards(scroll_ui, self.app_state.stopped_timers());
-        });
+        self.show_stopped_card_list(ui);
     }
 
     fn show_restore_controls(&mut self, ui: &mut egui::Ui) {
@@ -166,6 +140,7 @@ impl<'a> TabView<'a> {
     fn render_settings_tab(&mut self, ui: &mut egui::Ui) {
         let mut view = SettingsTabView {
             app_state: self.app_state,
+            orientation: self.orientation,
             session: &mut *self.settings_session,
             debounce: &mut *self.debounce,
             actions: &mut *self.actions,
