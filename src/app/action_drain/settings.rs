@@ -29,8 +29,15 @@ impl ActionDrain<'_> {
         *self.exit_behavior = self.app_state.exit_behavior();
         self.settings_session.clear_error();
         if updates_defaults {
+            let default_rate_amount = self
+                .app_state
+                .settings()
+                .hourly_rate_defaults()
+                .rate()
+                .amount();
             self.settings_session
                 .reconcile_defaults(self.app_state.settings().hourly_rate_defaults());
+            self.creation_rate_draft.reconcile_rate(default_rate_amount);
         }
     }
 

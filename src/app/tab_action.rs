@@ -7,9 +7,11 @@ use crate::settings::SettingsUpdate;
 
 /// One user-initiated action applied by the shell's action drain after rendering.
 pub enum TabAction {
-    /// New timer with a copy of the initial HH/MM/SS draft offset.
+    /// New timer with a copy of the initial HH/MM/SS draft offset and the
+    /// per-timer rate decision copy; `None` = unchecked/unrated.
     CreateTimer {
         initial_segments: OffsetSegments,
+        hourly_rate: Option<f64>,
     },
     Apply {
         timer_id: i64,

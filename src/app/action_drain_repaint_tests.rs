@@ -23,9 +23,11 @@ fn accepted_create_and_apply_require_repaint() {
     };
     let mut settings_session = SettingsSession::new(state.settings().hourly_rate_defaults());
     let mut exit_behavior_copy = state.exit_behavior();
+    let mut rate_draft = CreationRateDraft::new(0.0);
     let mut drain = ActionDrain {
         app_state: &mut state,
         initial_time_draft: &mut draft,
+        creation_rate_draft: &mut rate_draft,
         info_windows: &mut windows,
         history_restore_dialog: &mut dialog,
         settings_session: &mut settings_session,
@@ -33,7 +35,8 @@ fn accepted_create_and_apply_require_repaint() {
         orientation_switch: None,
     };
     assert!(drain.drain(vec![TabAction::CreateTimer {
-        initial_segments: segments
+        initial_segments: segments,
+        hourly_rate: None,
     }]));
     let timer_id = running_ids(drain.app_state)[0];
     assert!(drain.drain(vec![TabAction::Apply {
@@ -50,9 +53,11 @@ fn rejected_create_and_stale_apply_do_not_require_repaint() {
     let mut dialog = HistoryRestoreDialogState::default();
     let mut settings_session = SettingsSession::new(state.settings().hourly_rate_defaults());
     let mut exit_behavior_copy = state.exit_behavior();
+    let mut rate_draft = CreationRateDraft::new(0.0);
     let mut drain = ActionDrain {
         app_state: &mut state,
         initial_time_draft: &mut draft,
+        creation_rate_draft: &mut rate_draft,
         info_windows: &mut windows,
         history_restore_dialog: &mut dialog,
         settings_session: &mut settings_session,
@@ -65,7 +70,8 @@ fn rejected_create_and_stale_apply_do_not_require_repaint() {
         seconds: 0,
     };
     assert!(!drain.drain(vec![TabAction::CreateTimer {
-        initial_segments: invalid_segments
+        initial_segments: invalid_segments,
+        hourly_rate: None,
     }]));
     assert!(active_ids(drain.app_state).is_empty());
     let timer_id = create_running(drain.app_state, UnixSeconds::new(1_700_000_000));
@@ -86,9 +92,11 @@ fn remove_and_restore_report_actual_acceptance() {
     let mut dialog = HistoryRestoreDialogState::default();
     let mut settings_session = SettingsSession::new(state.settings().hourly_rate_defaults());
     let mut exit_behavior_copy = state.exit_behavior();
+    let mut rate_draft = CreationRateDraft::new(0.0);
     let mut drain = ActionDrain {
         app_state: &mut state,
         initial_time_draft: &mut draft,
+        creation_rate_draft: &mut rate_draft,
         info_windows: &mut windows,
         history_restore_dialog: &mut dialog,
         settings_session: &mut settings_session,

@@ -1,5 +1,6 @@
 //! The eframe application shell: `with_state` receives the preloaded app state
-//! and initializes the shell orientation from the cached settings; `update`
+//! and initializes the shell orientation from the cached settings and the
+//! per-timer creation-rate draft from the cached default rate; `update`
 //! renders tabs, info windows, the History restore modal and the one-shot
 //! crash-recovery modal, drains actions, applies an accepted orientation switch
 //! once (shell field + one content fit), schedules the due checkpoint post-drain,
@@ -11,6 +12,7 @@
 
 mod exit;
 mod recovery;
+mod views;
 mod window;
 
 use std::time::Duration;
@@ -21,12 +23,11 @@ use super::action_drain::ActionDrain;
 use super::app_state::AppState;
 use super::clock::now_unix;
 use super::crash_recovery_dialog_state::CrashRecoveryDialogState;
+use super::creation_rate_draft::CreationRateDraft;
 use super::debounce::DebounceClock;
 use super::exit_behavior::ExitBehavior;
 use super::exit_confirm_dialog_state::ExitConfirmDialogState;
-use super::history_restore_dialog::HistoryRestoreDialogView;
 use super::history_restore_dialog_state::HistoryRestoreDialogState;
-use super::info_window::InfoWindowView;
 use super::info_window_state::InfoWindows;
 use super::initial_time_draft::InitialTimeDraft;
 use super::settings_session::SettingsSession;
@@ -34,7 +35,6 @@ use super::style;
 use super::tabs::{Tab, TabAction, TabView};
 use super::window_geometry::WindowGeometry;
 use super::window_sizing::WindowOrientation;
-use crate::domain::UnixSeconds;
 
 /// Repaint cadence while any timer runs: ~4 Hz ticking (global decision D5).
 const TICK_INTERVAL_MS: u64 = 250;
@@ -44,6 +44,7 @@ pub struct TempusDeckApp {
     debounce: DebounceClock,
     selected_tab: Tab,
     initial_time_draft: InitialTimeDraft,
+    creation_rate_draft: CreationRateDraft,
     info_windows: InfoWindows,
     size_applied: bool,
     orientation: WindowOrientation,
@@ -63,12 +64,15 @@ impl TempusDeckApp {
         let stale_checkpoint_exists = app_state.stale_crash_checkpoint_exists();
         let exit_behavior = app_state.exit_behavior();
         let settings_session = SettingsSession::new(app_state.settings().hourly_rate_defaults());
+        let creation_rate_draft =
+            CreationRateDraft::new(app_state.settings().hourly_rate_defaults().rate().amount());
         let orientation = app_state.settings().layout_orientation();
         Self {
             app_state,
             debounce: DebounceClock::new(),
             selected_tab: Tab::Running,
             initial_time_draft: InitialTimeDraft::default(),
+            creation_rate_draft,
             info_windows: InfoWindows::default(),
             size_applied: false,
             orientation,
@@ -88,6 +92,7 @@ impl TempusDeckApp {
             let mut drain = ActionDrain {
                 app_state: &mut self.app_state,
                 initial_time_draft: &mut self.initial_time_draft,
+                creation_rate_draft: &mut self.creation_rate_draft,
                 info_windows: &mut self.info_windows,
                 history_restore_dialog: &mut self.history_restore_dialog,
                 settings_session: &mut self.settings_session,
@@ -99,34 +104,6 @@ impl TempusDeckApp {
         };
         self.apply_orientation_switch(ctx, orientation_switch);
         repaint_required
-    }
-
-    fn show_info_windows(
-        &mut self,
-        ctx: &egui::Context,
-        now: UnixSeconds,
-        actions: &mut Vec<TabAction>,
-    ) {
-        let mut view = InfoWindowView {
-            windows: &mut self.info_windows,
-            now,
-            debounce: &mut self.debounce,
-            actions,
-        };
-        view.show(ctx);
-    }
-
-    fn show_history_restore_dialog(&mut self, ctx: &egui::Context, actions: &mut Vec<TabAction>) {
-        if !self.history_restore_dialog.is_open() {
-            return;
-        }
-        let mut view = HistoryRestoreDialogView {
-            state: &mut self.history_restore_dialog,
-            removed_count: self.app_state.removed_history_timer_count(),
-            debounce: &mut self.debounce,
-            actions,
-        };
-        view.show(ctx);
     }
 }
 
@@ -143,6 +120,7 @@ impl eframe::App for TempusDeckApp {
                 debounce,
                 selected_tab,
                 initial_time_draft,
+                creation_rate_draft,
                 settings_session,
                 ..
             } = self;
@@ -153,6 +131,7 @@ impl eframe::App for TempusDeckApp {
                 now,
                 debounce,
                 initial_time_draft,
+                creation_rate_draft,
                 settings_session,
                 actions: &mut actions,
             };

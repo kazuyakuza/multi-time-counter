@@ -2,7 +2,8 @@
 //! three tab contents — Running lists running+paused timers as cards, History
 //! lists stopped cards with session-only Remove and a conditional Restore row,
 //! Settings renders the Settings tab (`SettingsTabView`). The Running tab hosts the initial-time input
-//! row above the `New timer` + `Pause all` action row (Task 5). Card-list containers live in the
+//! row, a conditional per-timer creation-rate row (Task 3, only while the mode is enabled), then the
+//! `New timer` + `Pause all` action row (Task 5). Card-list containers live in the
 //! private `card_lists` child and are dispatched per orientation (Task 2 R4); selector, creation,
 //! action and Restore rows stay outside every scroll container.
 
@@ -11,6 +12,8 @@ mod card_lists;
 use eframe::egui;
 
 use super::app_state::AppState;
+use super::creation_rate_draft::CreationRateDraft;
+use super::creation_rate_input::CreationRateInput;
 use super::debounce::DebounceClock;
 use super::initial_time_draft::InitialTimeDraft;
 use super::initial_time_input::InitialTimeInput;
@@ -50,6 +53,7 @@ pub struct TabView<'a> {
     pub now: UnixSeconds,
     pub debounce: &'a mut DebounceClock,
     pub initial_time_draft: &'a mut InitialTimeDraft,
+    pub creation_rate_draft: &'a mut CreationRateDraft,
     pub settings_session: &'a mut SettingsSession,
     pub actions: &'a mut Vec<TabAction>,
 }
@@ -81,8 +85,8 @@ impl<'a> TabView<'a> {
     }
 
     /// Creation gate is checked once per frame and drives the three segment
-    /// editors AND the `New timer` button (V46). Input row and spacing stay
-    /// outside the card `ScrollArea` (V36).
+    /// editors AND the `New timer` button (V46) — and now the rate controls
+    /// (R8). Input/rate rows and spacing stay outside the card `ScrollArea`.
     fn show_creation_controls(&mut self, ui: &mut egui::Ui) {
         let creation_enabled = self.debounce.allow_creation();
         let mut input = InitialTimeInput {
@@ -90,6 +94,14 @@ impl<'a> TabView<'a> {
             creation_enabled,
         };
         input.show(ui);
+        if self.app_state.settings().hourly_rate_mode_enabled() {
+            let mut rate_input = CreationRateInput {
+                draft: self.creation_rate_draft,
+                money_symbol: self.app_state.settings().hourly_rate_defaults().symbol(),
+                creation_enabled,
+            };
+            rate_input.show(ui);
+        }
         ui.add_space(style::INITIAL_TIME_ACTION_SPACING);
         self.show_running_action_row(ui, creation_enabled);
     }
@@ -115,6 +127,7 @@ impl<'a> TabView<'a> {
             self.debounce.mark_creation_used();
             self.actions.push(TabAction::CreateTimer {
                 initial_segments: self.initial_time_draft.segments(),
+                hourly_rate: self.creation_rate_draft.resolved_rate(),
             });
         }
     }

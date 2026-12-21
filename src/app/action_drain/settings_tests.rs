@@ -24,9 +24,11 @@ fn accepted_settings_updates_persist_and_require_repaint() {
         let mut draft = InitialTimeDraft::default();
         let mut windows = InfoWindows::default();
         let mut dialog = HistoryRestoreDialogState::default();
+        let mut rate_draft = CreationRateDraft::new(0.0);
         let mut drain = ActionDrain {
             app_state: &mut state,
             initial_time_draft: &mut draft,
+            creation_rate_draft: &mut rate_draft,
             info_windows: &mut windows,
             history_restore_dialog: &mut dialog,
             settings_session: &mut session,
@@ -51,9 +53,11 @@ fn exit_behavior_success_refreshes_shell_copy_and_failure_preserves_it() {
     let mut draft = InitialTimeDraft::default();
     let mut windows = InfoWindows::default();
     let mut dialog = HistoryRestoreDialogState::default();
+    let mut rate_draft = CreationRateDraft::new(0.0);
     let mut drain = ActionDrain {
         app_state: &mut state,
         initial_time_draft: &mut draft,
+        creation_rate_draft: &mut rate_draft,
         info_windows: &mut windows,
         history_restore_dialog: &mut dialog,
         settings_session: &mut session,
@@ -67,9 +71,11 @@ fn exit_behavior_success_refreshes_shell_copy_and_failure_preserves_it() {
     let mut failed_state = failing_settings_state();
     let mut failed_session = SettingsSession::new(failed_state.settings().hourly_rate_defaults());
     let mut failed_copy = failed_state.exit_behavior();
+    let mut failed_rate_draft = CreationRateDraft::new(0.0);
     let mut failed_drain = ActionDrain {
         app_state: &mut failed_state,
         initial_time_draft: &mut InitialTimeDraft::default(),
+        creation_rate_draft: &mut failed_rate_draft,
         info_windows: &mut InfoWindows::default(),
         history_restore_dialog: &mut HistoryRestoreDialogState::default(),
         settings_session: &mut failed_session,
@@ -95,9 +101,11 @@ fn settings_failure_records_error_and_requires_followup() {
     let mut draft = InitialTimeDraft::default();
     let mut windows = InfoWindows::default();
     let mut dialog = HistoryRestoreDialogState::default();
+    let mut rate_draft = CreationRateDraft::new(0.0);
     let mut drain = ActionDrain {
         app_state: &mut state,
         initial_time_draft: &mut draft,
+        creation_rate_draft: &mut rate_draft,
         info_windows: &mut windows,
         history_restore_dialog: &mut dialog,
         settings_session: &mut session,

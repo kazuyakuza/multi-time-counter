@@ -12,9 +12,10 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::domain::{
-    InitialOffset, OffsetSegments, Timer, TimerStartRequest, TimerState, UnixSeconds,
-};
+use crate::domain::TimerState;
+
+#[cfg(test)]
+use crate::domain::{InitialOffset, OffsetSegments, Timer, TimerStartRequest, UnixSeconds};
 use crate::persistence::{
     StorageError, StoredTimer, TimerDetailsUpdate, TimerRepository, TimerTransition,
     TimerUpdateError,
@@ -27,6 +28,7 @@ use super::checkpoint_store::CheckpointStore;
 use super::window_geometry::WindowGeometryStore;
 
 mod checkpointing;
+mod creation;
 mod exit_behavior;
 mod geometry;
 mod history_removals;
@@ -113,29 +115,6 @@ impl AppState {
         !self.running_timers.is_empty()
     }
 
-    /// Creation IS start (Wave 1 lifecycle): the timer is persisted directly in
-    /// `Running`. The segments are validated by the domain (`InitialOffset::from_segments`),
-    /// which backdates `started_at` and the `Started` event; the timezone is the
-    /// machine timezone captured at boot; name/comment/rate stay unset.
-    pub fn create_timer(
-        &mut self,
-        now: UnixSeconds,
-        initial_segments: OffsetSegments,
-    ) -> Result<(), TimerUpdateError> {
-        let initial_offset = InitialOffset::from_segments(initial_segments)?;
-        let request = TimerStartRequest {
-            name: None,
-            comment: None,
-            timezone: self.machine_timezone.clone(),
-            hourly_rate: None,
-            initial_offset,
-        };
-        let timer = Timer::start(request, now)?;
-        self.repository.save(&timer)?;
-        self.reload_from_db()?;
-        Ok(())
-    }
-
     /// Applies one state-valid action through the persistence layer and
     /// reloads the lists. Errors return early WITHOUT reloading; the UI layer
     /// reloads defensively (T3-D5).
@@ -197,3 +176,7 @@ mod details_tests;
 #[cfg(test)]
 #[path = "app_state_history_tests.rs"]
 mod history_tests;
+
+#[cfg(test)]
+#[path = "app_state_creation_tests.rs"]
+mod creation_tests;

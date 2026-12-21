@@ -26,9 +26,11 @@ fn pause_all_batch_pauses_only_running_and_persists_each_pause() {
     let mut dialog = HistoryRestoreDialogState::default();
     let mut settings_session = SettingsSession::new(state.settings().hourly_rate_defaults());
     let mut exit_behavior_copy = state.exit_behavior();
+    let mut rate_draft = CreationRateDraft::new(0.0);
     let mut drain = ActionDrain {
         app_state: &mut state,
         initial_time_draft: &mut draft,
+        creation_rate_draft: &mut rate_draft,
         info_windows: &mut windows,
         history_restore_dialog: &mut dialog,
         settings_session: &mut settings_session,
@@ -69,9 +71,11 @@ fn empty_pause_all_batch_is_noop() {
     let mut dialog = HistoryRestoreDialogState::default();
     let mut settings_session = SettingsSession::new(state.settings().hourly_rate_defaults());
     let mut exit_behavior_copy = state.exit_behavior();
+    let mut rate_draft = CreationRateDraft::new(0.0);
     let mut drain = ActionDrain {
         app_state: &mut state,
         initial_time_draft: &mut draft,
+        creation_rate_draft: &mut rate_draft,
         info_windows: &mut windows,
         history_restore_dialog: &mut dialog,
         settings_session: &mut settings_session,
@@ -93,9 +97,11 @@ fn empty_pause_all_batch_is_noop() {
     let mut fresh_dialog = HistoryRestoreDialogState::default();
     let mut fresh_settings = SettingsSession::new(fresh_state.settings().hourly_rate_defaults());
     let mut fresh_exit_behavior = fresh_state.exit_behavior();
+    let mut fresh_rate_draft = CreationRateDraft::new(0.0);
     let mut fresh_drain = ActionDrain {
         app_state: &mut fresh_state,
         initial_time_draft: &mut fresh_draft,
+        creation_rate_draft: &mut fresh_rate_draft,
         info_windows: &mut fresh_windows,
         history_restore_dialog: &mut fresh_dialog,
         settings_session: &mut fresh_settings,
@@ -116,9 +122,11 @@ fn stale_pause_after_stop_reloads_and_batch_continues() {
     let mut dialog = HistoryRestoreDialogState::default();
     let mut settings_session = SettingsSession::new(state.settings().hourly_rate_defaults());
     let mut exit_behavior_copy = state.exit_behavior();
+    let mut rate_draft = CreationRateDraft::new(0.0);
     let mut drain = ActionDrain {
         app_state: &mut state,
         initial_time_draft: &mut draft,
+        creation_rate_draft: &mut rate_draft,
         info_windows: &mut windows,
         history_restore_dialog: &mut dialog,
         settings_session: &mut settings_session,

@@ -22,9 +22,11 @@ fn accepted_orientation_update_reports_switch_and_requires_repaint() {
     let mut draft = InitialTimeDraft::default();
     let mut windows = InfoWindows::default();
     let mut dialog = HistoryRestoreDialogState::default();
+    let mut rate_draft = CreationRateDraft::new(0.0);
     let mut drain = ActionDrain {
         app_state: &mut state,
         initial_time_draft: &mut draft,
+        creation_rate_draft: &mut rate_draft,
         info_windows: &mut windows,
         history_restore_dialog: &mut dialog,
         settings_session: &mut session,
@@ -55,9 +57,11 @@ fn failed_orientation_update_preserves_value_and_reports_no_switch() {
     let mut draft = InitialTimeDraft::default();
     let mut windows = InfoWindows::default();
     let mut dialog = HistoryRestoreDialogState::default();
+    let mut rate_draft = CreationRateDraft::new(0.0);
     let mut drain = ActionDrain {
         app_state: &mut state,
         initial_time_draft: &mut draft,
+        creation_rate_draft: &mut rate_draft,
         info_windows: &mut windows,
         history_restore_dialog: &mut dialog,
         settings_session: &mut session,
@@ -83,9 +87,11 @@ fn non_orientation_update_reports_no_switch() {
     let mut draft = InitialTimeDraft::default();
     let mut windows = InfoWindows::default();
     let mut dialog = HistoryRestoreDialogState::default();
+    let mut rate_draft = CreationRateDraft::new(0.0);
     let mut drain = ActionDrain {
         app_state: &mut state,
         initial_time_draft: &mut draft,
+        creation_rate_draft: &mut rate_draft,
         info_windows: &mut windows,
         history_restore_dialog: &mut dialog,
         settings_session: &mut session,
@@ -107,9 +113,11 @@ fn queued_orientation_and_exit_updates_drain_in_order() {
     let mut draft = InitialTimeDraft::default();
     let mut windows = InfoWindows::default();
     let mut dialog = HistoryRestoreDialogState::default();
+    let mut rate_draft = CreationRateDraft::new(0.0);
     let mut drain = ActionDrain {
         app_state: &mut state,
         initial_time_draft: &mut draft,
+        creation_rate_draft: &mut rate_draft,
         info_windows: &mut windows,
         history_restore_dialog: &mut dialog,
         settings_session: &mut session,

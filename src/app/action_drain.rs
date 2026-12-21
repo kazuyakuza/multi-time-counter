@@ -8,14 +8,19 @@
 
 use super::app_state::AppState;
 use super::clock::now_unix;
+use super::creation_rate_draft::CreationRateDraft;
 use super::exit_behavior::ExitBehavior;
 use super::history_restore_dialog_state::HistoryRestoreDialogState;
 use super::info_window_state::InfoWindows;
 use super::initial_time_draft::InitialTimeDraft;
 use super::settings_session::SettingsSession;
 use super::tabs::TabAction;
+use super::timer_creation::TimerCreation;
 use super::window_sizing::WindowOrientation;
-use crate::domain::{OffsetSegments, TimerAction};
+use crate::domain::TimerAction;
+
+#[cfg(test)]
+use crate::domain::OffsetSegments;
 use crate::persistence::{TimerDetailsUpdate, TimerTransition};
 
 mod info_sync;
@@ -25,6 +30,7 @@ mod settings;
 pub struct ActionDrain<'a> {
     pub app_state: &'a mut AppState,
     pub initial_time_draft: &'a mut InitialTimeDraft,
+    pub creation_rate_draft: &'a mut CreationRateDraft,
     pub info_windows: &'a mut InfoWindows,
     pub history_restore_dialog: &'a mut HistoryRestoreDialogState,
     pub settings_session: &'a mut SettingsSession,
@@ -42,7 +48,13 @@ impl ActionDrain<'_> {
         let mut repaint_required = false;
         for tab_action in actions {
             repaint_required |= match tab_action {
-                TabAction::CreateTimer { initial_segments } => self.drain_create(initial_segments),
+                TabAction::CreateTimer {
+                    initial_segments,
+                    hourly_rate,
+                } => self.drain_create(TimerCreation {
+                    initial_segments,
+                    hourly_rate,
+                }),
                 TabAction::Apply { timer_id, action } => self.drain_apply(timer_id, action),
                 TabAction::OpenInfo { timer_id } => self.drain_open_info(timer_id),
                 TabAction::SaveTimerDetails { update } => self.drain_save_details(update),
@@ -59,18 +71,32 @@ impl ActionDrain<'_> {
         repaint_required
     }
 
-    /// Existing create path: one drain-time `now` read; the draft resets to
-    /// 00:00:00 ONLY after the full create/save/reload success (V44/V45);
-    /// errors keep the draft and reload defensively.
-    fn drain_create(&mut self, initial_segments: OffsetSegments) -> bool {
-        let outcome = self.app_state.create_timer(now_unix(), initial_segments);
+    /// Rated create path (R11): one drain-time `now` read; BOTH creation
+    /// drafts reset to their seeded values ONLY after the full
+    /// create/save/reload success (V44/V45); errors keep both drafts and
+    /// reload defensively.
+    fn drain_create(&mut self, creation: TimerCreation) -> bool {
+        let outcome = self.app_state.create_rated_timer(now_unix(), creation);
         let accepted = outcome.is_ok();
         if accepted {
-            self.initial_time_draft.reset();
+            self.reset_creation_drafts_after_success();
         }
         self.reload_on_error(&outcome);
         self.synchronize_info_windows();
         accepted
+    }
+
+    /// V44/V45 reset for BOTH creation drafts: initial time to 00:00:00 and
+    /// the rate decision to checked + the current default amount (R9/R11).
+    fn reset_creation_drafts_after_success(&mut self) {
+        let default_rate_amount = self
+            .app_state
+            .settings()
+            .hourly_rate_defaults()
+            .rate()
+            .amount();
+        self.initial_time_draft.reset();
+        self.creation_rate_draft.reset(default_rate_amount);
     }
 
     /// Existing apply path: one drain-time `now` read; pause/resume/stop
@@ -169,3 +195,7 @@ mod pause_all_test_helpers;
 #[cfg(test)]
 #[path = "action_drain_repaint_tests.rs"]
 mod repaint_tests;
+
+#[cfg(test)]
+#[path = "action_drain_creation_tests.rs"]
+mod creation_tests;
