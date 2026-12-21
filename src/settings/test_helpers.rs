@@ -1,5 +1,7 @@
 //! Test-only helpers shared by every settings persistence test: unique
 //! gitignored `target/settings-tests/` directories and portable field lookup.
+//! Fixture directories are cleared best-effort at creation so a reused
+//! container PID can never boot a test over a previous run's leftover file.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -12,6 +14,7 @@ pub(crate) fn unique_settings_directory(kind: &str) -> PathBuf {
         std::process::id(),
         id
     ));
+    let _ = std::fs::remove_dir_all(&directory);
     std::fs::create_dir_all(&directory).unwrap();
     directory
 }
