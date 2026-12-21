@@ -2,22 +2,36 @@
 
 ## Current Work Focus
 
-Wave 4 (persistence integration, close & crash recovery) is IMPLEMENTATION-COMPLETE
-on `feat/wave4-persistence-recovery` (all 4 tasks `[DONE]` in
-`20261209-todo-6-wave4-persistence-recovery.md`; version 0.3.0; container gate
-green — `ALL CHECKS PASSED`, exit 0, 304 tests). Task 1 locked the
-reopen-recompute behavior with 6 restart/recompute integration tests; Task 2
-added the crash checkpoint (immediate-first 5-minute cadence, clean-exit clear,
-one-shot recovery modal); Task 3 added the exit-behavior setting and the
-native-close flow; Task 4 audited the test coverage, filled the single
-boot-decision gap (2 tests in `app_state_checkpoint_boot_tests.rs`), consolidated
-the end-to-end recovery data flow in `architecture.md` and refreshed
-`project-structure.md`/this file. Remaining: operator Windows GUI validation
-(all OP checklists PENDING — container success is never GUI evidence) and the
-Wave 4 step-5 closeout (TODO rename, merge to `main`, push `origin` ONLY).
+Wave 5 (Settings tab, dual portable-file + SQLite persistence, whole-app layout
+orientation and per-timer hourly rate) is IMPLEMENTATION-COMPLETE on
+`feat/wave5-settings-hourly-rate` (Tasks 1–3 `[DONE]`; version 0.4.0; Task 3's
+container gate green — `ALL CHECKS PASSED`, exit 0, 388 tests). Task 4 (this
+task) audits the settings invariants (never-both-hidden, rate immutability,
+mode-toggle rate preservation — all covered by existing tests, cited in
+`architecture.md`), fixes the `target/settings-tests/` stale-fixture hygiene
+(pid-reuse self-healing in `src/settings/test_helpers.rs`), runs the final
+wave container gate and closes the docs audit. Remaining: operator Windows GUI
+validation (OP-T1-1..10, OP-T2-1..6, OP-T3-1..5 — ALL PENDING, container
+success is never GUI evidence) and the Wave 5 step-5 closeout (TODO rename,
+merge to `main`, push `origin` ONLY).
 
 ## Recent Changes
 
+- Wave 5 Task 4 4.2 (2026-12-17): tests & docs closeout. The invariant audit
+  found all three TODO-named invariants already tested (never-both-hidden —
+  `segment_visibility.rs`, `settings_codec_tests.rs`,
+  `settings_choice_controls_tests.rs`; rate immutability —
+  `timer_editability_tests.rs`, `timer_transitions.rs`,
+  `timer_details_update_tests.rs`, `app_state_creation_tests.rs`; mode-toggle
+  rate preservation — `action_drain/settings_rate_tests.rs`); no new tests
+  added. The twice-observed `target/settings-tests/` pid-reuse gate flake was
+  fixed at the root: `unique_settings_directory` now clears any pre-existing
+  directory at creation (`src/settings/test_helpers.rs`, test-only). Docs
+  audit corrected the stale `orientation_switch_tests.rs` line count (137→145)
+  and recorded the hygiene fix + invariant citations in
+  `architecture.md`/`project-structure.md`/`egui-ui-conventions.md`; this
+  focus paragraph and the next-steps list were refreshed. Container gate green
+  (`ALL CHECKS PASSED`, exit 0, 388 tests). No push (step 5 pending).
 - Wave 5 Task 1 4.1a (2026-12-17): created
   `.kilo/plans/20261217-wave5-task1-settings-tab-frontend-spec.md` with R1–R24,
   V1–V32 and OP-T1-1..10. It pins the Settings section/control order,
@@ -257,7 +271,6 @@ Wave 4 step-5 closeout (TODO rename, merge to `main`, push `origin` ONLY).
 
 ## Immediate Next Steps
 
-1. Close out Wave 4 (step 5 of the Critical Workflow): mark the TODO file DONE (`20261209-todo-6-wave4-persistence-recovery-DONE.md`), commit the wave's plan/artifacts, merge `feat/wave4-persistence-recovery` to `main` and push to `origin` ONLY.
 1. Operator Windows validation of the 20261214 feedback batch (all PENDING;
    container success is never GUI evidence). Run the consolidated pending
    checklists: OP-T1-01..05 (`.kilo/plans/20261214-feedback-task1-frontend-verification.md`
@@ -268,9 +281,7 @@ Wave 4 step-5 closeout (TODO rename, merge to `main`, push `origin` ONLY).
 3. The fresh operator exe must be rebuilt from `feat/operator-feedback-batch` before
    validation — the `dist/` exe is still the pre-batch build. Use the cross-build +
    copy pattern documented in Environment Facts below.
-4. Wave 4 (checkpoint scheduling/restore) is IMPLEMENTED on
-   `feat/wave4-persistence-recovery`; its step-5 closeout is item 1 above (settings
-   UI/defaults are the next wave — Wave 5 — processed strictly in order).
+4. Wave 5 closeout (step 5) is next once Task 4 is `[DONE]`: rename the TODO file `-DONE`, commit plan artifacts, merge `feat/wave5-settings-hourly-rate` to `main` and push to `origin` ONLY.
 5. Process waves strictly in order (each wave depends on the previous ones).
 6. Do NOT add changelog entries until the working MVP (v1.0.0) exists (Wave 6).
 7. Each wave runs on its own `feat/<name>` branch.
