@@ -1,13 +1,15 @@
 //! Card-list containers dispatched by the shell orientation (Task 2 R4):
 //! `Vertical` keeps the existing stacked `ScrollArea::vertical` lists,
 //! `Horizontal` renders the SAME cards in ONE non-wrapped row inside
-//! `ScrollArea::both` (DT2-3). Empty-state labels stay inside the scroll
-//! container in both orientations; creation/action/Restore rows are
+//! `ScrollArea::both` (DT2-3). Cards may carry a rate/total row. Empty-state
+//! labels stay inside the scroll container in both orientations;
+//! creation/action/Restore rows are
 //! rendered by `tabs.rs` before these methods run, so they stay outside
 //! every container (R4).
 
 use eframe::egui;
 
+use super::super::app_state::AppState;
 use super::super::timer_card::TimerCard;
 use super::super::window_sizing::WindowOrientation;
 use super::TabView;
@@ -70,11 +72,14 @@ impl<'a> TabView<'a> {
             ui.label(list.empty_label());
             return;
         }
+        let app_state: &'a AppState = self.app_state;
+        let money_symbol = app_state.settings().hourly_rate_defaults().symbol();
         for stored_timer in stored_timers {
             let mut card = TimerCard {
                 stored_timer,
                 now: self.now,
                 segment_visibility: self.app_state.settings().segment_visibility(),
+                money_symbol,
                 debounce: &mut *self.debounce,
                 actions: &mut *self.actions,
             };

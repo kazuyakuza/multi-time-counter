@@ -16,8 +16,9 @@
 //! `crash_recovery_dialog`), the settings tab renderers (`settings_tab`,
 //! `settings_choice_controls`, `settings_hourly_rate`), the shell-owned
 //! `settings_session` drafts, the extracted `tab_action`, the per-timer
-//! creation-rate draft (`creation_rate_draft`), the rated-creation DTO
-//! (`timer_creation`) and the private `debounce/settings` +
+//! creation-rate draft (`creation_rate_draft`), its renderer
+//! (`creation_rate_input`), the card rate/total row (`card_rate_row`), the
+//! rated-creation DTO (`timer_creation`) and the private `debounce/settings` +
 //! `action_drain/settings` children, and the clock and
 //! data-dir helpers.
 //! Module map: `.agent/project-info/architecture.md`. Product scope:
@@ -27,11 +28,13 @@ mod action_drain;
 mod app_state;
 mod app_state_sources;
 mod boot_error;
+mod card_rate_row;
 mod checkpoint_store;
 mod clock;
 mod crash_recovery_dialog;
 mod crash_recovery_dialog_state;
 mod creation_rate_draft;
+mod creation_rate_input;
 mod data_dir;
 mod debounce;
 mod exit_behavior;

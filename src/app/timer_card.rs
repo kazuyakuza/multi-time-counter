@@ -1,6 +1,7 @@
 //! One timer card: display name, live HH:MM:SS elapsed readout in a counter row
 //! with state-valid lifecycle glyph buttons right-aligned and vertically centered,
-//! then `From:`/`To:` human-readable UTC timestamps and a tertiary bottom action
+//! then `From:`/`To:` human-readable UTC timestamps with an optional rate/total
+//! row and a tertiary bottom action
 //! row — `Info` in every state, plus `Remove` only for Stopped cards (History).
 //! Lifecycle buttons carry tooltips and accessibility labels. Rendering only:
 //! actions are deferred through `TabAction` and applied by `TempusDeckApp`; no
@@ -11,6 +12,7 @@
 use eframe::egui;
 use eframe::egui::{WidgetInfo, WidgetType};
 
+use super::card_rate_row;
 use super::debounce::{DebounceAction, DebounceClock};
 use super::style;
 use super::tabs::TabAction;
@@ -25,6 +27,7 @@ pub struct TimerCard<'a> {
     pub stored_timer: &'a StoredTimer,
     pub now: UnixSeconds,
     pub segment_visibility: SegmentVisibility,
+    pub money_symbol: &'a str,
     pub debounce: &'a mut DebounceClock,
     pub actions: &'a mut Vec<TabAction>,
 }
@@ -100,6 +103,7 @@ impl TimerCard<'_> {
             "From: {}",
             format_human_utc(timer.started_at())
         )));
+        card_rate_row::show_rate_row(ui, timer, self.now, self.money_symbol);
         if let TimerState::Stopped = timer.state() {
             ui.label(timestamp_label(stopped_row_text(timer)));
         }
