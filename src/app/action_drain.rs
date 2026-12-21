@@ -14,13 +14,11 @@ use super::info_window_state::InfoWindows;
 use super::initial_time_draft::InitialTimeDraft;
 use super::settings_session::SettingsSession;
 use super::tabs::TabAction;
+use super::window_sizing::WindowOrientation;
 use crate::domain::{OffsetSegments, TimerAction};
 use crate::persistence::{TimerDetailsUpdate, TimerTransition};
 
-use super::window_sizing::WindowOrientation;
-
 mod info_sync;
-
 mod settings;
 
 /// Param-object exception to the max-args rule: everything one drain owns.

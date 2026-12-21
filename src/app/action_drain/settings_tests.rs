@@ -10,9 +10,7 @@ use crate::settings::{ExitBehavior, SettingsError, SettingsUpdate};
 
 use super::super::pause_all_test_helpers::{create_running, event_kinds, local_state, running_ids};
 use super::super::*;
-use super::settings_test_helpers::{
-    all_updates, assert_update_applied, failing_settings_state, rate_snapshot, rated_state,
-};
+use super::settings_test_helpers::{all_updates, assert_update_applied, failing_settings_state};
 use super::*;
 
 #[test]
