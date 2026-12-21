@@ -5,7 +5,10 @@
 > SQLite persistence implemented and tested; Wave 5 Task 2 complete — the stored layout
 > orientation applies to the whole app: boot init from the cached settings, one window
 > re-fit per accepted orientation switch, and per-orientation containers in all three
-> tabs, implemented and tested):** the timer
+> tabs, implemented and tested; Wave 5 Task 3 complete — the per-timer hourly rate
+> captured at creation: mode OFF or unchecked stores no rate, the rate is immutable
+> after start, and rated timers carry a live rate/total row on the card, implemented
+> and container-tested):** the timer
 > domain model, time helpers, SQLite persistence
 > core and the `app/` egui shell are implemented and unit-tested — shell, three tabs
 > (Running / History / Settings — Settings is the real tab since Wave 5 Task 1), timer
@@ -14,8 +17,9 @@
 > immediate repaint, the initial-time (backdating) creation input, and the
 > per-timer info window (name/comment editing in every state; all other data readonly,
 > especially once stopped). The settings module (`settings/`) is implemented (Wave 5
-> Task 1); its per-timer hourly-rate behavior
-> (Task 3) remains in Wave 5, and Windows packaging
+> Task 1) and its per-timer hourly-rate behavior (Task 3) is implemented — creation-time
+> rate capture with the live card rate/total row; Windows GUI operator evidence stays
+> PENDING (OP-T3-1..5, Task 4). Windows packaging
 > remains planned. Scope source of truth: `brief.md`.
 
 Contents: [Module Map](#module-map-src) · [Data Flow](#data-flow) · [Boundary Rules](#boundary-rules) · [Critical Paths](#critical-paths) · [Working Notes](#working-notes-for-ai-agents)
@@ -70,11 +74,15 @@ to stderr with a non-zero exit and no window.
   - DTOs: `StoredTimer`, `TimerTransition`, `TimerDetailsUpdate`, `CheckpointSnapshot`.
   - Typed errors: `StorageError`, `TimerUpdateError`.
   - Tests: in-memory SQLite under `persistence/tests/`.
-- `app/` (implemented; Wave 2 shell + Wave 3 Tasks 1–4 + 20261214 feedback batch + Wave 4 Tasks 1–4 + Wave 5 Tasks 1–2) — egui shell: boot wiring in `main.rs` (before
+- `app/` (implemented; Wave 2 shell + Wave 3 Tasks 1–4 + 20261214 feedback batch + Wave 4 Tasks 1–4 + Wave 5 Tasks 1–3) — egui shell: boot wiring in `main.rs` (before
   `run_native`),
   egui-free `AppState` over the repositories with `create_timer` (creation IS start;
   validates the initial-time `OffsetSegments` into an `InitialOffset` that backdates the
-  start), `apply` (transition), `update_details` (name/comment-only edit; reloads once on
+  start) and the Wave 5 Task 3 rated path `create_rated_timer` (private child
+  `app_state/creation.rs` — `create_timer` keeps its signature by delegating with
+  `TimerCreation::without_rate`; the rated path passes the caller's click-time
+  `hourly_rate: Option<f64>` decision to `Timer::start`, which validates it at the domain
+  boundary; nothing auto-fills from settings), `apply` (transition), `update_details` (name/comment-only edit; reloads once on
   success) and `stored_timer_by_id` (in-memory lookup across active ∪ VISIBLE stopped —
   never a DB read, and never a temp-table row) operations plus the in-memory
   `has_running_timers`
@@ -293,8 +301,29 @@ to stderr with a non-zero exit and no window.
     Wave 5 Task 1 implemented the Settings tab UI and its dual file+SQLite persistence;
     Wave 5 Task 2 applied the stored layout orientation to the whole app (boot init from the
     cached settings, one re-fit per accepted switch, per-orientation containers in all three
-    tabs, zero new style tokens); planned within Wave 5: the per-timer hourly-rate behavior
-    (Task 3).
+    tabs, zero new style tokens); Wave 5 Task 3 implemented the per-timer hourly-rate
+    behavior at creation: while the hourly-rate MODE is enabled the Running tab renders a
+    conditional creation rate row (checkbox `Hourly rate` + read-only cached default symbol
+    + `DragValue` pre-filled from the default and checked at boot — `creation_rate_input.rs`;
+    the row's controls reuse the SINGLE creation gate, no new gates, and the row is entirely
+    absent while the mode is off), the shell-owned egui-free `CreationRateDraft`
+    (`creation_rate_draft.rs`, seeded at boot, amount-only reconcile on a successful
+    defaults save, both creation drafts reset ONLY after a full create/save/reload success)
+    is copied at click time into `TabAction::CreateTimer { initial_segments, hourly_rate }`
+    and drained through the `TimerCreation` DTO into `create_rated_timer`. Mode OFF (the
+    default) or an unchecked box stores NO rate — an unrated timer shows no rate/cost
+    content anywhere even while the mode stays enabled — and the stored rate is IMMUTABLE
+    after start (the domain exposes no rate mutator; enabling/disabling the mode never
+    removes rates from running or historical timers). Rated cards show one read-only live
+    `Rate: ¤ 25.00/h — Total: ¤ 12.50` row immediately after the `From:` timestamp
+    (`card_rate_row.rs`: total = rate × counted time through the REUSED `counted_cost` —
+    running recomputes per frame, paused/stopped stay frozen on the counted total;
+    `Total: unavailable` on cost absence/error), the display symbol is the CACHED default
+    money symbol (D1: no per-timer symbol is stored, `currency_symbol` stays NULL, symbol
+    changes never alter stored amounts), and the info-window rate/cost rows are unchanged
+    (D2). Zero new style tokens and zero domain/persistence/settings-schema changes; the
+    two shell view helpers moved VERBATIM to the new private `tempus_deck_app/views.rs`
+    child for the 200-line cap (§6.1 contingency).
 - `settings/` (implemented; Wave 5 Task 1) — egui-free, UI-independent unified settings
   module (never imports `app/`, owns no timer repository, reads no clock): the resolved
   `AppSettings` snapshot (segment visibility, layout orientation, exit behavior, hourly-rate
@@ -327,7 +356,15 @@ to stderr with a non-zero exit and no window.
    and new event in memory → `TimerRepository::apply_transition` writes the change and
    its event row in one step. Task 5's `Pause all` reuses this exact path: N queued
    `Apply(Pause)` actions (one per click-time RUNNING id), each with its own drain
-   timestamp, persistence and reload.
+   timestamp, persistence and reload. Creation carries the per-timer rate decision (Wave 5
+   Task 3): `New timer` queues `TabAction::CreateTimer { initial_segments, hourly_rate }`
+   with the click-time copy of the shell `CreationRateDraft` — the payload is `None`
+   whenever the hourly-rate mode is off or the checkbox is unchecked
+   (`resolved_rate_for_mode`) — the drain wraps it in the egui-free `TimerCreation` DTO
+   and calls `AppState::create_rated_timer`, which builds the `TimerStartRequest` with
+   that rate, lets `Timer::start` validate it at the domain boundary, saves once and
+   reloads; the rate is immutable afterwards (no domain or persistence rate mutator
+   exists; `currency_symbol` stays NULL — D1).
 2. Timestamps are written to SQLite at every state change; elapsed time is always
    recomputed from stored timestamps (app close/crash safe).
 3. Crash checkpoint (Wave 4 Task 2 — final mechanism, decision D2): the egui-free
@@ -441,7 +478,14 @@ to stderr with a non-zero exit and no window.
    still requests the follow-up frame; there is no transaction, retry or rollback — the
    file-then-DB order makes the next boot converge (the higher-precedence file wins over
    a possibly-stale DB) and the next successful save rewrites both. Only a successful
-   hourly-defaults save reconciles the shell-owned drafts to the canonical saved values.
+   hourly-defaults save reconciles the shell-owned drafts to the canonical saved values —
+   since Wave 5 Task 3 that success additionally follows the creation-rate draft with the
+   new default AMOUNT (`reconcile_rate`; the checked flag untouched) via the shared
+   `cached_default_rate_amount` read, and a successful create resets BOTH creation drafts
+   (initial time to 00:00:00, rate decision to checked + the current default) while a
+   failed create preserves both; mode/segment/orientation/exit saves never touch the
+   creation draft, and enabling/disabling the mode never adds or removes stored per-timer
+   rate data.
    `window.geometry` stays solely owned by `WindowGeometryStore` — not part of
    `AppSettings`.
 10. Layout orientation application (Wave 5 Task 2): `with_state` initializes the shell's
@@ -492,7 +536,14 @@ to stderr with a non-zero exit and no window.
   (UI enabled matrix + `SegmentVisibility` re-validation + strict codecs rejecting
   both-hidden storage text); the Settings tab UI (visibility, orientation value, exit
   behavior, hourly defaults, About) is implemented in Wave 5 Task 1; per-timer rate
-  immutability arrives with Wave 5 Task 3.
+  immutability was IMPLEMENTED in Wave 5 Task 3: the rate decision is captured once at
+  creation and `Timer::start` is its only writer (no rate mutator exists in domain or
+  persistence — statically proven in review), the mode toggle never removes stored rate
+  data, and an unrated timer carries no rate content anywhere (container evidence:
+  `app_state_creation_tests`, `creation_rate_draft_tests`, `action_drain_creation_tests`,
+  `card_rate_row_tests`, `action_drain/settings_rate_tests` + the untouched
+  domain/persistence round-trip suites); operator GUI confirmation stays PENDING
+  (OP-T3-1..5).
 
 ## Working Notes for AI Agents
 

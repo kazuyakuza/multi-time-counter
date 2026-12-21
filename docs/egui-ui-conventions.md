@@ -6,7 +6,10 @@ card restyle §§4/11/12, History Remove/Restore §13 with amendments to §§3�
 and Task 5 `Pause all` + the full Q1 repaint fix — §6 replaced outright, §§3/5/7/8/9
 amended), the Wave 4 dialogs (§14/§15) and Wave 5 Task 1 (Settings tab §16 with
 amendments to §§2/3/5/6/7/8/11/15) and Wave 5 Task 2 (whole-app layout orientation — the §10
-orientation-switch rule implemented, with amendments to §§3/4/7/16; zero new style tokens).
+orientation-switch rule implemented, with amendments to §§3/4/7/16; zero new style tokens)
+and Wave 5 Task 3 (per-timer hourly rate at creation — the creation rate row §3 and the
+card rate/total row §4 with amendments to §§5/7/8/11/16; no new style tokens and no new
+debounce gates: the creation controls reuse the single creation gate).
 
 ## 1. Purpose
 
@@ -56,6 +59,28 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   `00:00:00` ONLY after a successful create. Invalid/empty typed text is value-safe (the
   draft keeps the last valid value) — add NO error dialog, toast or inline error label.
   History/Settings get no initial-time controls.
+- **Creation rate row (Wave 5 Task 3, spec R7/R8/R10):** while the hourly-rate MODE is
+  enabled the Running tab renders ONE additional `ui.horizontal_wrapped` row BETWEEN the
+  initial-time row and the `INITIAL_TIME_ACTION_SPACING` gap, OUTSIDE the card
+  `ScrollArea`: checkbox `Hourly rate` → read-only cached default symbol label → ONE
+  `DragValue` editor (2 fixed decimals, speed 0.25, `0.0..=f64::MAX`,
+  `update_while_editing(false)`, a `custom_parser` accepting only text that parses as
+  `f64` AND passes `HourlyRate::new` — negative/NaN/infinite/malformed commits are
+  impossible; the editor response is `labelled_by` the checkbox id). The row is rendered
+  ONLY while the mode is enabled — mode OFF hides it entirely and stores no rate; the
+  checkbox is gated solely by the reused creation gate (named `creation_row_enabled`
+  helper) and the editor is additionally closed while unchecked (named
+  `rate_editor_enabled`; it stays visible greyed — layout-stable). The decision lives in
+  the shell-owned egui-free `CreationRateDraft` (like `InitialTimeDraft` in the shell,
+  never in `AppState` nor egui memory, never persisted): seeded CHECKED with the cached
+  default amount at boot, amount-only reconciled on a successful defaults save (the
+  checked flag survives), reset to checked + default ONLY after a full create/save/reload
+  success — an error preserves it. `New timer` copies it at click time: unchecked, invalid
+  or mode-off ⇒ the payload `hourly_rate` is `None` (via
+  `resolved_rate_for_mode(mode_enabled)`), so an unrated timer shows no rate/cost anywhere,
+  even while the mode stays enabled.
+  Editing the row never queues anything; only `New timer` marks the reused gate.
+  History/Settings get no creation-rate row.
 - **Running action row (20261214 Task 5, spec R1/R2):** after the initial-time row and
   the existing `INITIAL_TIME_ACTION_SPACING` gap sits ONE `ui.horizontal_wrapped` row:
   `New timer` first, then `Pause all`, entirely OUTSIDE the card `ScrollArea` (only
@@ -111,16 +136,37 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   card container for Running; conditional `show_restore_controls` row → the container for
   History — `tabs/card_lists.rs`, Wave 5 Task 2),
   `show_creation_controls` / `show_running_action_row` / `show_new_timer_button`,
-  `src/app/pause_all_button.rs` and `src/app/initial_time_input.rs`
-  (the initial-time row and the Task 5 action row).
+  `src/app/pause_all_button.rs`, `src/app/initial_time_input.rs` and
+  `src/app/creation_rate_input.rs` (the initial-time row, the Wave 5 Task 3 creation rate
+  row, and the Task 5 action row).
 
 ## 4. TimerCard composition
 
 - One card component (`TimerCard`) serves all states: `Running`, `Paused`, `Stopped`.
-- Top-to-bottom order (20261214 Task 2 restyle): name → counter row (live elapsed
-  left, lifecycle glyph icons right) → `From:`/`To:` timestamp rows → `Info` row.
+- Top-to-bottom order (20261214 Task 2 restyle; Wave 5 Task 3 adds the optional rate row):
+  name → counter row (live elapsed
+  left, lifecycle glyph icons right) → `From:` [→ rate/total row, rated timers only] →
+  `To:` (stopped cards) → `Info` row.
   Running and Paused cards show `From:` only; Stopped cards show `From:` then
   `To:` (preserving the existing `-` stop fallback).
+- **Card rate/total row (Wave 5 Task 3, spec R5):** a timer WITH a rate renders ONE
+  read-only label directly after the `From:` row (before the optional `To:`), at the
+  16 px timestamp tier — `style::TIMER_TIMESTAMP_TEXT_SIZE` REUSED, no new token — in the
+  pinned format `Rate: ¤ 25.00/h — Total: ¤ 12.50` (two decimals, em-dash separator; the
+  symbol is the CACHED default money symbol per D1 — only the amount is stored per timer,
+  `currency_symbol` stays NULL and symbol changes never alter stored amounts). The total
+  is rate × counted time through the REUSED egui-free `counted_cost`: Running recomputes
+  live every frame, Paused/Stopped stay frozen on the counted total; cost absence or an
+  elapsed error renders `Total: unavailable`. An UNRATED timer renders NO rate content at
+  all (even while the mode is enabled), and enabling/disabling the mode never adds or
+  removes the row from running or historical timers. The row is display-only: no
+  interaction, no debounce key, no queueing. The launch-height estimates stay frozen —
+  the conditional creation row is a recorded ≈32 px accepted estimate-drift risk while the
+  mode is on (D3; no `style.rs`/`window_sizing.rs` change). All rendering plus the pure
+  text/decision helpers live in the crate-private `card_rate_row.rs` (its own
+  file-cap-safe module beside `timer_card.rs`, egui-free `#[path]` tests);
+  `timer_card.rs`'s param object gained `money_symbol: &'a str`, captured ONCE per list by
+  `tabs/card_lists.rs::render_cards` (zero per-card allocation).
 - Separate cards with `egui::Frame::group(ui.style())`; the inter-card gap is
   12 px (`style::CARD_SPACING`), and the in-card section gap before the
   timestamps and the buttons is 8 px (`style::CARD_SECTION_SPACING`) — two
@@ -157,7 +203,8 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   Task 4 (§13; no DB write).
 - **Real examples:** `src/app/timer_card.rs` — `TimerCard::show` (frame + top-to-bottom
   order), `render_counter_row` / `render_lifecycle_buttons` (exact `TimerState` match),
-  `render_timestamps`, `render_info_button` / `render_remove_button` /
+  `render_timestamps` (which since Wave 5 Task 3 calls `card_rate_row::show_rate_row`
+  immediately after the `From:` label), `render_info_button` / `render_remove_button` /
   `render_bottom_actions` (the Stopped Info+Remove row),
   `action_glyph` / `action_label` / `lifecycle_button`;
   `src/app/tabs/card_lists.rs::render_cards` (child module of the Wave 5 Task 2 container
@@ -217,12 +264,17 @@ For the full rationale see `.agent/project-info/architecture.md` and the 4.1a sp
   BOTH directions (incl. exit-modal Close/Cancel and Running Pause-all); settings marks
   never close the per-timer transition gates. The symbol/rate EDITORS are never gated —
   only accepted clicks and the Save mark their gate. See §16.
-- **Combined creation gate (Wave 3 Task 1):** the one per-frame `allow_creation()` boolean
-  feeds ALL creation controls — the three initial-time `DragValue` editors and the
-  `New timer` button — through `ui.add_enabled`, so for 300 ms after an accepted click all
-  four render disabled (no duplicate creation, no segment edit mid-gate). Editing a segment
+- **Combined creation gate (Wave 3 Task 1; extended by Wave 5 Task 3):** the one per-frame
+  `allow_creation()` boolean feeds ALL creation controls — the three initial-time
+  `DragValue` editors, the `New timer` button and, since Wave 5 Task 3, the creation-rate
+  checkbox and its `DragValue` editor — through `ui.add_enabled`, so for 300 ms after an
+  accepted click every creation control renders disabled (no duplicate creation, no segment
+  or rate edit mid-gate). The hourly-rate creation row adds NO new debounce gate
+  (`debounce.rs` is unchanged — single-gate reuse, spec R8). Editing a segment or the rate
   never calls `mark_creation_used`; only `New timer` does, once and before queueing the
-  copied `OffsetSegments`. Per-timer action gates stay independent.
+  copied `OffsetSegments` + the mode-gated `hourly_rate` decision. The card rate/total row
+  (§4) is display-only — no interaction, no gate, no queueing. Per-timer action gates stay
+  independent.
 - Mandatory pattern for every clickable action: check `allow` / `allow_creation` /
   `allow_history_restore_prompt` / `allow_history_restore` / `allow_pause_all` /
   `allow_crash_restore` / `allow_crash_pause_all` / `allow_exit_close` /
@@ -326,6 +378,19 @@ predicate is permitted.
   `TabAction::UpdateSettings { update }`; hourly-default drafts + the inline save error are
   shell-owned egui-free `SettingsSession` state (NOT `AppState`, NOT egui memory, never
   persisted); no renderer touches a repository or the file; no per-frame DB/file IO.
+- **Creation-rate data flow (Wave 5 Task 3, §3/§4):** the `New timer` click queues
+  `TabAction::CreateTimer { initial_segments, hourly_rate }` — the two-field click-time
+  copy, `hourly_rate` resolved through `resolved_rate_for_mode` (mode off, unchecked or an
+  invalid amount ⇒ `None`) — and the drain converts it into the egui-free `TimerCreation`
+  DTO, calling `AppState::create_rated_timer` (private child `app_state/creation.rs`, the
+  file-cap extraction; the legacy `create_timer` keeps its signature and delegates with
+  `TimerCreation::without_rate`). `Timer::start` validates the amount at the domain
+  boundary; the rate is IMMUTABLE after start (no domain/persistence rate mutator exists;
+  no schema change — the stored row carries the amount only, `currency_symbol` stays
+  NULL). Both shell-owned creation drafts reset ONLY on a full create/save/reload success
+  and survive an error byte-identical; the drain reads the current default amount through
+  the shared `cached_default_rate_amount` (`pub(super)` in the `action_drain/settings.rs`
+  child — the single cached-default chain). Renderers still never call `AppState` directly.
 - One display `now_unix()` per frame, plus one per drained Create/Apply; OpenInfo/Save and
   the three History Remove/Restore actions read no clock; `clock.rs` is the sole
   `SystemTime::now()` call site.
@@ -365,7 +430,10 @@ predicate is permitted.
   Restore queues nothing. The crash Pause-all gate is independent of the
   Running-tab `allow_pause_all` gate (§5). No bulk repository path is added.
 - **Real examples:** `src/app/app_state.rs` (egui-free state; writes only via
-  `TimerRepository`),   `src/app/action_drain.rs::ActionDrain::drain` (post-render drain returning
+  `TimerRepository`), `src/app/app_state/creation.rs` (Wave 5 Task 3: creation methods
+  extracted from `app_state.rs` for the file cap), `src/app/tempus_deck_app/views.rs`
+  (Wave 5 Task 3: the two shell view helpers moved VERBATIM for the file cap, call sites
+  unchanged),   `src/app/action_drain.rs::ActionDrain::drain` (post-render drain returning
   `repaint_required` — Task 5 §6 — plus defensive reload, extracted from the shell),
   `src/app/clock.rs::now_unix` (the only `SystemTime::now()` site —
   `src/app/debounce.rs`'s injected `Instant` clock is the sanctioned monotonic exception
@@ -379,7 +447,8 @@ predicate is permitted.
   `info_window.rs`, `info_window_details.rs`, `history_restore_dialog.rs`,
   `crash_recovery_dialog.rs`, `pause_all_button.rs`, `exit_confirm_dialog.rs`,
   `tempus_deck_app/exit.rs`, and since Wave 5 Task 1 `settings_tab.rs` +
-  `settings_hourly_rate.rs`)
+  `settings_hourly_rate.rs` and since Wave 5 Task 3 `creation_rate_input.rs` + the
+  extracted `tempus_deck_app/views.rs`)
   stay thin and untested; their egui-free logic lives in `info_window_state.rs` /
   `action_drain.rs` / `history_restore_dialog_state.rs` / `settings_session.rs` /
   `settings_choice_controls.rs` (whose enabled helpers are unit-tested without any egui
@@ -447,6 +516,18 @@ predicate is permitted.
    `src/app/action_drain_repaint_extra_tests.rs` (four repaint tests moved VERBATIM as a
    nested `#[path]` child of `action_drain_repaint_tests.rs`); the shell's
    `src/app/exit_behavior_tests.rs` is trimmed to the 4×2 close-directive matrix.
+   Wave 5 Task 3 adds `src/app/creation_rate_draft_tests.rs` (8 scenarios, `#[path]` from
+   `creation_rate_draft.rs`), `src/app/app_state_creation_tests.rs` (4, from
+   `app_state.rs`), `src/app/action_drain_creation_tests.rs` (3, from `action_drain.rs`),
+   `src/app/card_rate_row_tests.rs` (6, from `card_rate_row.rs`; the fixture reuses the
+   shared `test_helpers::zero_segments`) and TWO new scenarios in
+   `src/app/action_drain/settings_rate_tests.rs` (5 total: defaults-save success
+   reconciles the creation draft amount-only, a mode toggle never touches it) — all
+   egui-free, real in-memory SQLite where a repository is needed; the 29 `ActionDrain`
+   fixture literals and the two `CreateTimer` literals were synced mechanically with NO
+   assertion weakened, and the untouched domain/persistence round-trip suites remain the
+   lifecycle-immutability authority; `creation_rate_input.rs` is an untested renderer by
+   design and the extracted `tempus_deck_app/views.rs` is behavior-unchanged.
     persistence coverage in
   `src/persistence/tests/timer_details_update_tests.rs`; inline `#[cfg(test)] mod tests` in
   `src/app/clock.rs`, `src/app/data_dir.rs`,
@@ -599,6 +680,15 @@ value below is a spec-pinned acceptance number, not local tuning.
   `MIN_WINDOW_HEIGHT` 320, and the four Task 1 derived aliases
   `WINDOW_VERTICAL_CHROME` 184, `EMPTY_LIST_WIDTH` 520, `VERTICAL_MIN_WINDOW_WIDTH`
   520, `HORIZONTAL_MIN_WINDOW_HEIGHT` 208).
+- **Wave 5 Task 3 adds NO new style token:** the card rate/total row reuses
+  `TIMER_TIMESTAMP_TEXT_SIZE` (16 px) at the timestamp tier and the creation-rate row adds
+  no spacing/size constant (`INITIAL_TIME_ACTION_SPACING` unchanged); the
+  `CREATION_RATE_DECIMALS`/`CREATION_RATE_DRAG_SPEED`/`CREATION_RATE_LABEL` constants in
+  `creation_rate_input.rs` and `MONEY_DECIMAL_PLACES` in `card_rate_row.rs` are
+  behavior/format constants local to those renderers, mirroring the Wave 5 Task 1 pattern
+  in `settings_hourly_rate.rs`. The rate editor keeps the established `Response::labelled_by`
+  accessibility pattern — labelled by the row's checkbox id, the same technique as the
+  Settings symbol/rate editors and the info-window fields (no new labeling convention).
 - Rendering files import these constants via `super::style`; no hard-coded sizes
   in `tabs.rs`/`timer_card.rs`/`tempus_deck_app.rs` (no magic numbers).
 - `style::apply(ctx)` mutates ONLY `style.text_styles` through `ctx.style_mut`,
@@ -927,7 +1017,11 @@ this section pins the mechanism.
   rearranges nothing). The exit radios are the four Wave 4 options (default Notify); selecting one
   takes effect through the existing close flow once the save drains. The hourly-rate
   editors are shown only while the mode is enabled; their stored values/drafts survive
-  mode hide/show; nothing here touches per-timer rates (Task 3).
+  mode hide/show. Since Wave 5 Task 3 a successful defaults save additionally reconciles
+  the shell `CreationRateDraft` AMOUNT-only (the checked flag survives) and the mode
+  controls still never add or remove rates on existing timers — the per-timer rate
+  behavior lives in the creation row (§3) and the card rate/total row (§4), with the
+  mode-off/unchecked ⇒ no-rate rule per §7.
 - **Accepted-change order (spec R16):** gate check → render via `add_enabled` → re-validate
   → `mark_*_used` → clear the session error → queue the copied `TabAction::UpdateSettings`.
   Clicks on already-selected radios and ordinary editing/dragging/Enter/focus-loss queue
