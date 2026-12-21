@@ -32,7 +32,7 @@
     vs the DB `settings` table) is decided in the Wave 5 4.1 plan, not in this
     TODO.
 
-### Task 2: Layout orientation applies to the whole app
+### Task 2: Layout orientation applies to the whole app [DONE]
 
 - The vertical/horizontal setting re-renders the ENTIRE app — Running and History
   lists AND the Settings tab — in the chosen arrangement; the user repositions or
