@@ -56,3 +56,10 @@ fn reset_restores_checked_and_default_after_dirty_edits() {
     assert!(draft.use_rate());
     assert_eq!(draft.rate_value(), 25.0);
 }
+
+#[test]
+fn resolved_rate_is_none_when_mode_is_disabled() {
+    let draft = CreationRateDraft::new(25.0);
+    assert_eq!(draft.resolved_rate_for_mode(false), None);
+    assert_eq!(draft.resolved_rate_for_mode(true), Some(25.0));
+}

@@ -9,7 +9,7 @@ mod extra_tests;
 
 use self::repaint_test_helpers::*;
 use super::*;
-use crate::domain::{EventKind, TimerState, UnixSeconds};
+use crate::domain::{EventKind, OffsetSegments, TimerState, UnixSeconds};
 #[test]
 fn accepted_create_and_apply_require_repaint() {
     let mut state = local_state();

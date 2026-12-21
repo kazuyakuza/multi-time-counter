@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::app::app_state::test_helpers;
-use crate::domain::{EventKind, UnixSeconds};
+use crate::domain::{EventKind, OffsetSegments, UnixSeconds};
 use crate::persistence::{StoredTimer, TimerTransition};
 
 pub(super) fn local_state() -> AppState {

@@ -29,12 +29,7 @@ impl ActionDrain<'_> {
         *self.exit_behavior = self.app_state.exit_behavior();
         self.settings_session.clear_error();
         if updates_defaults {
-            let default_rate_amount = self
-                .app_state
-                .settings()
-                .hourly_rate_defaults()
-                .rate()
-                .amount();
+            let default_rate_amount = self.cached_default_rate_amount();
             self.settings_session
                 .reconcile_defaults(self.app_state.settings().hourly_rate_defaults());
             self.creation_rate_draft.reconcile_rate(default_rate_amount);
@@ -43,6 +38,16 @@ impl ActionDrain<'_> {
 
     fn handle_settings_failure(&mut self, error: SettingsError) {
         self.settings_session.record_error(error.to_string());
+    }
+
+    /// The current cached default hourly-rate amount. Shared by the
+    /// defaults-save reconcile arm and the post-create draft reset (R9/R11).
+    pub(super) fn cached_default_rate_amount(&self) -> f64 {
+        self.app_state
+            .settings()
+            .hourly_rate_defaults()
+            .rate()
+            .amount()
     }
 }
 

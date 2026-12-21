@@ -127,7 +127,9 @@ impl<'a> TabView<'a> {
             self.debounce.mark_creation_used();
             self.actions.push(TabAction::CreateTimer {
                 initial_segments: self.initial_time_draft.segments(),
-                hourly_rate: self.creation_rate_draft.resolved_rate(),
+                hourly_rate: self
+                    .creation_rate_draft
+                    .resolved_rate_for_mode(self.app_state.settings().hourly_rate_mode_enabled()),
             });
         }
     }

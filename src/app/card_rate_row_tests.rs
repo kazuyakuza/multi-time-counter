@@ -1,18 +1,12 @@
 //! Egui-free tests for the pure card rate/total row builder (Task 3 R16.6).
 
+use super::super::app_state::test_helpers;
 use super::super::info_window_state::counted_cost;
 use super::{rate_row_of, rate_row_text};
-use crate::domain::{
-    DomainError, InitialOffset, OffsetSegments, Timer, TimerStartRequest, UnixSeconds,
-};
+use crate::domain::{DomainError, InitialOffset, Timer, TimerStartRequest, UnixSeconds};
 
 fn rated_timer(rate: Option<f64>) -> Timer {
-    let initial_offset = InitialOffset::from_segments(OffsetSegments {
-        hours: 0,
-        minutes: 0,
-        seconds: 0,
-    })
-    .unwrap();
+    let initial_offset = InitialOffset::from_segments(test_helpers::zero_segments()).unwrap();
     Timer::start(
         TimerStartRequest {
             name: None,

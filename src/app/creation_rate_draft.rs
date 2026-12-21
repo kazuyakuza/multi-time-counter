@@ -49,6 +49,15 @@ impl CreationRateDraft {
             .map(|rate| rate.amount())
     }
 
+    /// Mode-gated decision (R1/R4/R10): while the mode is disabled no rate is
+    /// captured, even though the retained draft still holds its decision.
+    pub fn resolved_rate_for_mode(&self, mode_enabled: bool) -> Option<f64> {
+        if !mode_enabled {
+            return None;
+        }
+        self.resolved_rate()
+    }
+
     /// Successful `HourlyRateDefaults` save: the amount follows the new
     /// default; the checked flag is untouched (R9).
     pub fn reconcile_rate(&mut self, default_rate: f64) {

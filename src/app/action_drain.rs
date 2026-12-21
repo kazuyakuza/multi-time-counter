@@ -18,9 +18,6 @@ use super::tabs::TabAction;
 use super::timer_creation::TimerCreation;
 use super::window_sizing::WindowOrientation;
 use crate::domain::TimerAction;
-
-#[cfg(test)]
-use crate::domain::OffsetSegments;
 use crate::persistence::{TimerDetailsUpdate, TimerTransition};
 
 mod info_sync;
@@ -89,12 +86,7 @@ impl ActionDrain<'_> {
     /// V44/V45 reset for BOTH creation drafts: initial time to 00:00:00 and
     /// the rate decision to checked + the current default amount (R9/R11).
     fn reset_creation_drafts_after_success(&mut self) {
-        let default_rate_amount = self
-            .app_state
-            .settings()
-            .hourly_rate_defaults()
-            .rate()
-            .amount();
+        let default_rate_amount = self.cached_default_rate_amount();
         self.initial_time_draft.reset();
         self.creation_rate_draft.reset(default_rate_amount);
     }
